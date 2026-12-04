@@ -54,6 +54,12 @@ Pure-Go `modernc.org/sqlite` (no CGO). DB file `/opt/facebook-dashboard/facebook
 
 After editing the env file: `systemctl restart facebook-dashboard.service`
 
+## PC commands (on Dell-XPS, ~/bin, in PATH)
+
+- `commit-facebook ["message"]` — commit + push this project to GitHub tgecm/facebook (main). GitHub only, does not deploy to the VPS.
+- `pull-facebook` — pull the latest code from GitHub into /home/meriko/facebook.
+- `sync-facebook` — build the frontend, sync frontend + backend to the VPS, rebuild the Go backend there and restart facebook-dashboard.service. Never touches facebook.env or facebook.db on the VPS.
+
 ## Rebuild / redeploy
 
 ```bash
