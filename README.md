@@ -54,6 +54,10 @@ Pure-Go `modernc.org/sqlite` (no CGO). DB file `/opt/facebook-dashboard/facebook
 
 After editing the env file: `systemctl restart facebook-dashboard.service`
 
+## Reviewer login (2026-12-05)
+- The Dashboard accepts a second login for the Meta App Review reviewer: `REVIEWER_EMAIL` + `REVIEWER_PASSWORD_HASH` in `facebook.env` (same bcrypt format as the admin pair; generate with `./facebook-dashboard -hash-password`).
+- The main admin login (`ADMIN_EMAIL` / `ADMIN_PASSWORD_HASH`) is unchanged and checked first; the reviewer login has the same access. Do not share either password in chat or in the repo — only the hashes live on the VPS.
+
 ## UI v2 (2026-12-05, from the user's Gemini redesign)
 
 Full frontend rebuild: neutral slate UI (no purple/indigo gradients, no

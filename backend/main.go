@@ -44,6 +44,8 @@ type config struct {
 	Port               string
 	AdminEmail         string
 	AdminPassHash      string
+	ReviewerEmail      string
+	ReviewerPassHash   string
 	PageToken          string
 	PageID             string
 	PageName           string
@@ -1106,7 +1108,17 @@ func handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	emailOK := subtle.ConstantTimeCompare([]byte(in.Email), []byte(strings.ToLower(cfg.AdminEmail))) == 1
 	passOK := bcrypt.CompareHashAndPassword([]byte(cfg.AdminPassHash), []byte(in.Password)) == nil
+	// Second login for the Meta App Review reviewer; main admin is unchanged.
 	if !emailOK || !passOK {
+		if cfg.ReviewerEmail != "" && cfg.ReviewerPassHash != "" {
+			revEmailOK := subtle.ConstantTimeCompare([]byte(in.Email), []byte(strings.ToLower(cfg.ReviewerEmail))) == 1
+			revPassOK := bcrypt.CompareHashAndPassword([]byte(cfg.ReviewerPassHash), []byte(in.Password)) == nil
+			if revEmailOK && revPassOK {
+				createSession(w, in.Email)
+				writeJSON(w, http.StatusOK, map[string]string{"email": in.Email})
+				return
+			}
+		}
 		writeErr(w, http.StatusUnauthorized, "Email or password is incorrect.")
 		return
 	}
@@ -1993,6 +2005,8 @@ func loadConfig() {
 		Port:               getenv("PORT", "8110"),
 		AdminEmail:         os.Getenv("ADMIN_EMAIL"),
 		AdminPassHash:      os.Getenv("ADMIN_PASSWORD_HASH"),
+		ReviewerEmail:      os.Getenv("REVIEWER_EMAIL"),
+		ReviewerPassHash:   os.Getenv("REVIEWER_PASSWORD_HASH"),
 		PageToken:          os.Getenv("FB_PAGE_ACCESS_TOKEN"),
 		PageID:             getenv("FB_PAGE_ID", "114696028361186"),
 		PageName:           getenv("FB_PAGE_NAME", "E-commerce Myanmar"),
