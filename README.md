@@ -54,6 +54,17 @@ Pure-Go `modernc.org/sqlite` (no CGO). DB file `/opt/facebook-dashboard/facebook
 
 After editing the env file: `systemctl restart facebook-dashboard.service`
 
+## UI v2 (2026-12-05, from the user's Gemini redesign)
+
+Full frontend rebuild: neutral slate UI (no purple/indigo gradients, no
+emoji), hash routing (#/pages, #/messenger, #/permissions, #/prompts),
+multi-layer cache (`frontend/src/cache.js`, L1 memory + L2 LocalStorage,
+versioned `fb_dash_v2`, scoped per user email, stale-while-revalidate —
+cached API data only, never tokens or passwords), request dedup,
+optimistic Messenger replies, hover prefetching. Backend speedups in
+`backend/main.go`: one shared Graph HTTP client, concurrent safe +
+engagement fetch in handlePosts, immutable cache headers for /assets/.
+
 ## PC commands (on Dell-XPS, ~/bin, in PATH)
 
 - `commit-facebook ["message"]` — commit + push this project to GitHub tgecm/facebook (main). GitHub only, does not deploy to the VPS.

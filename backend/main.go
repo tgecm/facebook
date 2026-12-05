@@ -569,6 +569,17 @@ func listStoredMessages(pageID, convID string) ([]messageInfo, error) {
 
 // ---- Graph API (server-side only) ----
 
+// graphHTTPClient is shared by every Graph call so connections (and TLS
+// sessions) are reused instead of a new client per request.
+var graphHTTPClient = &http.Client{
+	Timeout: 25 * time.Second,
+	Transport: &http.Transport{
+		MaxIdleConns:        50,
+		MaxIdleConnsPerHost: 20,
+		IdleConnTimeout:     90 * time.Second,
+	},
+}
+
 func graphRequestToken(token, method, path string, form url.Values) (int, []byte, error) {
 	if token == "" {
 		return 0, nil, fmt.Errorf("page token not configured")
@@ -585,8 +596,7 @@ func graphRequestToken(token, method, path string, form url.Values) (int, []byte
 	if form != nil {
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	}
-	client := &http.Client{Timeout: 25 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := graphHTTPClient.Do(req)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -618,8 +628,7 @@ func graphGet(path string) (int, []byte, error) {
 	if err != nil {
 		return 0, nil, err
 	}
-	client := &http.Client{Timeout: 25 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := graphHTTPClient.Do(req)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -1395,7 +1404,25 @@ func handlePosts(w http.ResponseWriter, r *http.Request, pageID string) {
 		return
 	}
 	if r.Method == http.MethodGet {
-		status, data, err := graphRequestToken(token, http.MethodGet, "/"+pageID+"/posts?fields="+url.QueryEscape(postSafeFields)+"&limit=25", nil)
+		// Safe fields and engagement are fetched concurrently: the two
+		// Graph calls are independent, so waiting for both takes about
+		// as long as the slower one instead of their sum.
+		var (
+			status, engStatus int
+			data, engData     []byte
+			err, engErr       error
+		)
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			status, data, err = graphRequestToken(token, http.MethodGet, "/"+pageID+"/posts?fields="+url.QueryEscape(postSafeFields)+"&limit=25", nil)
+		}()
+		go func() {
+			defer wg.Done()
+			engStatus, engData, engErr = graphRequestToken(token, http.MethodGet, "/"+pageID+"/posts?fields="+url.QueryEscape(postEngagementFields)+"&limit=25", nil)
+		}()
+		wg.Wait()
 		if err != nil {
 			log.Printf("graph posts request failed: %v", err)
 			writeErr(w, http.StatusBadGateway, "Could not load posts — Meta did not respond. Try again later.")
@@ -1424,7 +1451,6 @@ func handlePosts(w http.ResponseWriter, r *http.Request, pageID string) {
 		// still returns — with counts left at 0 and a note — instead
 		// of failing the whole page.
 		note := ""
-		engStatus, engData, engErr := graphRequestToken(token, http.MethodGet, "/"+pageID+"/posts?fields="+url.QueryEscape(postEngagementFields)+"&limit=25", nil)
 		if engErr != nil {
 			log.Printf("graph posts engagement failed: %v", engErr)
 			note = "Like/comment counts are unavailable right now."
@@ -1722,8 +1748,7 @@ func graphPostJSON(token, path string, payload any) (int, []byte, error) {
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
-	client := &http.Client{Timeout: 25 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := graphHTTPClient.Do(req)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -2029,9 +2054,15 @@ func main() {
 			return
 		}
 		if _, err := os.Stat(cfg.StaticDir + r.URL.Path); err == nil && r.URL.Path != "/" {
+			// Vite build assets carry content hashes in their names, so
+			// they are immutable; index.html itself must stay fresh.
+			if strings.HasPrefix(r.URL.Path, "/assets/") {
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			}
 			fs.ServeHTTP(w, r)
 			return
 		}
+		w.Header().Set("Cache-Control", "no-cache")
 		http.ServeFile(w, r, cfg.StaticDir+"/index.html")
 	})
 	addr := "127.0.0.1:" + cfg.Port

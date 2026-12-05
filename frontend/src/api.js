@@ -1,3 +1,5 @@
+import { emitAuthReset } from './cache.js'
+
 async function req(path, options = {}) {
   const res = await fetch(path, {
     credentials: 'same-origin',
@@ -6,7 +8,11 @@ async function req(path, options = {}) {
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
+    if (res.status === 401 && path !== '/api/login') {
+      emitAuthReset()
+    }
     const err = new Error(data.error || 'Request failed. Try again later.')
+    err.status = res.status
     err.missing = data.missing || null
     err.data = data
     throw err
@@ -15,7 +21,10 @@ async function req(path, options = {}) {
 }
 
 export const api = {
-  login: (email, password) => req('/api/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  login: (email, password) => req('/api/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password })
+  }),
   logout: () => req('/api/logout', { method: 'POST', body: '{}' }),
   me: () => req('/api/me'),
   pages: () => req('/api/pages'),
@@ -55,9 +64,28 @@ export const api = {
 export function formatDate(iso) {
   if (!iso) return ''
   const d = new Date(iso)
-  if (isNaN(d)) return iso
+  if (isNaN(d.getTime())) return iso
   return d.toLocaleString('en-GB', {
-    day: '2-digit', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit'
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
   })
+}
+
+export function formatRelativeTime(input) {
+  if (!input) return ''
+  const ts = typeof input === 'number' ? input : new Date(input).getTime()
+  if (!ts || isNaN(ts)) return ''
+  const diff = Math.max(0, Math.floor((Date.now() - ts) / 1000))
+  if (diff < 10) return 'just now'
+  if (diff < 60) return `${diff}s ago`
+  const mins = Math.floor(diff / 60)
+  if (mins < 60) return `${mins}m ago`
+  const hrs = Math.floor(mins / 60)
+  if (hrs < 24) return `${hrs}h ago`
+  const days = Math.floor(hrs / 24)
+  if (days < 7) return `${days}d ago`
+  return formatDate(new Date(ts).toISOString())
 }
