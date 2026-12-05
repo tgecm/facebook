@@ -8,12 +8,19 @@ import {
 } from '../cache.js'
 import {
   IconArrowLeft,
+  IconChat,
   IconCheck,
   IconExternal,
+  IconEye,
+  IconEyeOff,
+  IconFeed,
+  IconHeart,
   IconLink,
+  IconPages,
   IconPlus,
   IconRefresh,
   IconSearch,
+  IconShare,
   IconTrash,
   IconX
 } from '../icons.jsx'
@@ -73,7 +80,7 @@ function SyncPill({ isValidating, updatedAt, onRefresh }) {
   return (
     <div className="sync-group">
       {updatedAt > 0 && (
-        <span className="sync-meta">
+        <span className="sync-meta tabular">
           {isValidating ? 'Syncing...' : `Updated ${formatRelativeTime(updatedAt)}`}
         </span>
       )}
@@ -157,7 +164,7 @@ function AddPageModal({ onSaved, onClose, toast }) {
         <div className="modal-body">
           <form onSubmit={validate}>
             <label className="field-label" htmlFor="page-token-input">Page access token</label>
-            <div className="input-group">
+            <div className="input-with-action">
               <input
                 id="page-token-input"
                 type={showToken ? 'text' : 'password'}
@@ -169,14 +176,15 @@ function AddPageModal({ onSaved, onClose, toast }) {
               />
               <button
                 type="button"
-                className="btn btn-secondary"
+                className="input-inline-btn"
                 onClick={() => setShowToken((v) => !v)}
+                aria-label={showToken ? 'Hide token' : 'Show token'}
               >
-                {showToken ? 'Hide' : 'Show'}
+                {showToken ? <IconEyeOff /> : <IconEye />}
               </button>
             </div>
             <p className="field-help">
-              Only the last 4 characters are ever stored in plain text. Never stored in browser cache.
+              Only the last 4 characters are stored in plain text. Never saved to browser cache.
             </p>
             {error && <div className="alert alert-error">{error}</div>}
             <div className="modal-actions-inline">
@@ -201,6 +209,7 @@ function AddPageModal({ onSaved, onClose, toast }) {
                   </div>
                 </div>
                 <span className={missing.length === 0 ? 'pill pill-ok' : 'pill pill-bad'}>
+                  <span className="pill-dot" />
                   {REQUIRED_PERMISSIONS.length - missing.length}/{REQUIRED_PERMISSIONS.length} scopes
                 </span>
               </div>
@@ -240,6 +249,17 @@ export function PagesView({ pagesQuery, onOpenPosts, onOpenMessenger, toast }) {
   const [removing, setRemoving] = useState(null)
 
   const pages = pagesQuery.data?.pages || null
+
+  const summary = useMemo(() => {
+    if (!pages || !pages.length) return { followers: 0, healthy: 0 }
+    return pages.reduce((acc, p) => {
+      const granted = (p.permissions || []).filter((perm) => perm.granted).length
+      return {
+        followers: acc.followers + (p.followers || 0),
+        healthy: acc.healthy + (granted >= REQUIRED_PERMISSIONS.length ? 1 : 0)
+      }
+    }, { followers: 0, healthy: 0 })
+  }, [pages])
 
   async function handleRemove(p) {
     setRemoving(p.id)
@@ -287,8 +307,25 @@ export function PagesView({ pagesQuery, onOpenPosts, onOpenMessenger, toast }) {
 
       {pagesQuery.error && <div className="alert alert-error">{pagesQuery.error}</div>}
 
+      {pages && pages.length > 0 && (
+        <div className="kpi-strip kpi-strip-3">
+          <div className="kpi-item">
+            <span className="kpi-label">Connected Pages</span>
+            <span className="kpi-value tabular">{pages.length}</span>
+          </div>
+          <div className="kpi-item">
+            <span className="kpi-label">Total Followers</span>
+            <span className="kpi-value tabular">{summary.followers.toLocaleString()}</span>
+          </div>
+          <div className="kpi-item">
+            <span className="kpi-label">Healthy Tokens</span>
+            <span className="kpi-value tabular">{summary.healthy} / {pages.length}</span>
+          </div>
+        </div>
+      )}
+
       {pagesQuery.isLoading && (
-        <div className="card-grid">
+        <div className="page-list">
           {[1, 2].map((n) => (
             <div className="surface-card skeleton-card" key={n}>
               <div className="skel skel-avatar" />
@@ -304,6 +341,7 @@ export function PagesView({ pagesQuery, onOpenPosts, onOpenMessenger, toast }) {
 
       {!pagesQuery.isLoading && pages && pages.length === 0 && (
         <div className="empty-state">
+          <div className="empty-icon"><IconPages /></div>
           <h3>No Facebook Pages connected</h3>
           <p className="muted-sm">Connect your Page using a valid Page access token to view posts and Messenger threads.</p>
           <button type="button" className="btn btn-primary" onClick={() => setShowAdd(true)}>
@@ -340,7 +378,7 @@ export function PagesView({ pagesQuery, onOpenPosts, onOpenMessenger, toast }) {
                     </div>
                     <div className="meta-line">
                       <span>{p.category || 'Facebook Page'}</span>
-                      {p.followers > 0 && <span>{p.followers.toLocaleString()} followers</span>}
+                      {p.followers > 0 && <span className="tabular">{p.followers.toLocaleString()} followers</span>}
                       <span className="mono-text">ID {p.id}</span>
                       {p.token_last4 && <span className="mono-text">Token ...{p.token_last4}</span>}
                     </div>
@@ -389,6 +427,7 @@ export function PagesView({ pagesQuery, onOpenPosts, onOpenMessenger, toast }) {
                       className="btn btn-ghost btn-sm danger-hover"
                       onClick={() => setConfirmRemove(p.id)}
                       title="Remove Page"
+                      aria-label={`Remove ${p.name}`}
                     >
                       <IconTrash />
                     </button>
@@ -469,7 +508,7 @@ function CreatePostModal({ page, onClose, onPublished, toast }) {
                 placeholder="Write the message to publish on your Facebook Page..."
                 autoFocus
               />
-              <div className="char-counter">{message.length} / 2000</div>
+              <div className="char-counter tabular">{message.length} / 2000</div>
 
               <label className="field-label" htmlFor="post-link">Attachment link (optional)</label>
               <div className="input-icon-wrap">
@@ -601,20 +640,32 @@ export function PostsView({ page, onBack, onOpenPost, toast }) {
 
       <div className="kpi-strip">
         <div className="kpi-item">
-          <span className="kpi-label">Loaded Posts</span>
-          <span className="kpi-value">{postsQuery.isLoading ? '-' : posts.length}</span>
+          <div className="kpi-top">
+            <span className="kpi-label">Loaded Posts</span>
+            <IconFeed className="kpi-icon" />
+          </div>
+          <span className="kpi-value tabular">{postsQuery.isLoading ? '-' : posts.length}</span>
         </div>
         <div className="kpi-item">
-          <span className="kpi-label">Total Likes</span>
-          <span className="kpi-value">{postsQuery.isLoading ? '-' : totals.likes.toLocaleString()}</span>
+          <div className="kpi-top">
+            <span className="kpi-label">Total Likes</span>
+            <IconHeart className="kpi-icon" />
+          </div>
+          <span className="kpi-value tabular">{postsQuery.isLoading ? '-' : totals.likes.toLocaleString()}</span>
         </div>
         <div className="kpi-item">
-          <span className="kpi-label">Comments</span>
-          <span className="kpi-value">{postsQuery.isLoading ? '-' : totals.comments.toLocaleString()}</span>
+          <div className="kpi-top">
+            <span className="kpi-label">Comments</span>
+            <IconChat className="kpi-icon" />
+          </div>
+          <span className="kpi-value tabular">{postsQuery.isLoading ? '-' : totals.comments.toLocaleString()}</span>
         </div>
         <div className="kpi-item">
-          <span className="kpi-label">Shares</span>
-          <span className="kpi-value">{postsQuery.isLoading ? '-' : totals.shares.toLocaleString()}</span>
+          <div className="kpi-top">
+            <span className="kpi-label">Shares</span>
+            <IconShare className="kpi-icon" />
+          </div>
+          <span className="kpi-value tabular">{postsQuery.isLoading ? '-' : totals.shares.toLocaleString()}</span>
         </div>
       </div>
 
@@ -632,7 +683,7 @@ export function PostsView({ page, onBack, onOpenPost, toast }) {
           />
         </div>
         {search && (
-          <span className="muted-xs">{filteredPosts.length} of {posts.length} shown</span>
+          <span className="muted-xs tabular">{filteredPosts.length} of {posts.length} shown</span>
         )}
       </div>
 
@@ -653,6 +704,7 @@ export function PostsView({ page, onBack, onOpenPost, toast }) {
 
       {!postsQuery.isLoading && filteredPosts.length === 0 && (
         <div className="empty-state">
+          <div className="empty-icon"><IconFeed /></div>
           <h3>{search ? 'No matching posts' : 'No posts published yet'}</h3>
           <p className="muted-sm">
             {search
@@ -676,7 +728,7 @@ export function PostsView({ page, onBack, onOpenPost, toast }) {
               )}
               <div className="grow min-w-0">
                 <div className="post-item-head">
-                  <span className="muted-xs">{formatDate(p.created_time)}</span>
+                  <span className="muted-xs tabular">{formatDate(p.created_time)}</span>
                   {p.permalink_url && (
                     <a
                       className="btn-link-subtle"
@@ -691,10 +743,10 @@ export function PostsView({ page, onBack, onOpenPost, toast }) {
                   )}
                 </div>
                 <p className="post-excerpt">{p.message || '(No caption text)'}</p>
-                <div className="post-metrics">
-                  <span>{p.likes} likes</span>
-                  <span>{p.comments} comments</span>
-                  <span>{p.shares} shares</span>
+                <div className="post-metrics tabular">
+                  <span className="metric-chip"><IconHeart /> {p.likes}</span>
+                  <span className="metric-chip"><IconChat /> {p.comments}</span>
+                  <span className="metric-chip"><IconShare /> {p.shares}</span>
                 </div>
               </div>
             </article>
@@ -759,7 +811,7 @@ export function PostDetailView({ page, postId, initialPost, onBack }) {
                 )}
                 <div>
                   <div className="strong-text">{page.name}</div>
-                  <div className="muted-xs">{formatDate(post.created_time)}</div>
+                  <div className="muted-xs tabular">{formatDate(post.created_time)}</div>
                 </div>
               </div>
               {post.permalink_url && (
@@ -781,19 +833,19 @@ export function PostDetailView({ page, postId, initialPost, onBack }) {
             <div className="kpi-strip compact">
               <div className="kpi-item">
                 <span className="kpi-label">Likes</span>
-                <span className="kpi-value">{post.likes || 0}</span>
+                <span className="kpi-value tabular">{post.likes || 0}</span>
               </div>
               <div className="kpi-item">
                 <span className="kpi-label">Comments</span>
-                <span className="kpi-value">{post.comments || 0}</span>
+                <span className="kpi-value tabular">{post.comments || 0}</span>
               </div>
               <div className="kpi-item">
                 <span className="kpi-label">Shares</span>
-                <span className="kpi-value">{post.shares || 0}</span>
+                <span className="kpi-value tabular">{post.shares || 0}</span>
               </div>
               <div className="kpi-item">
                 <span className="kpi-label">Reactions</span>
-                <span className="kpi-value">{post.reactions || 0}</span>
+                <span className="kpi-value tabular">{post.reactions || 0}</span>
               </div>
             </div>
           </div>
@@ -801,7 +853,7 @@ export function PostDetailView({ page, postId, initialPost, onBack }) {
           <div className="surface-card detail-comments">
             <div className="card-section-head">
               <h3>Recent comments</h3>
-              <span className="muted-xs">{comments.length} loaded</span>
+              <span className="muted-xs tabular">{comments.length} loaded</span>
             </div>
 
             {note && <div className="alert alert-info">{note}</div>}
@@ -819,7 +871,7 @@ export function PostDetailView({ page, postId, initialPost, onBack }) {
                 <div className="comment-item" key={idx}>
                   <div className="comment-head">
                     <span className="strong-text">{c.name || 'Facebook User'}</span>
-                    <span className="muted-xs">{formatDate(c.created_time)}</span>
+                    <span className="muted-xs tabular">{formatDate(c.created_time)}</span>
                   </div>
                   <div className="comment-text">{c.message}</div>
                 </div>

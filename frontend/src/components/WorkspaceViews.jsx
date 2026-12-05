@@ -8,7 +8,12 @@ import {
   useCachedQuery
 } from '../cache.js'
 import {
+  IconChat,
   IconCheck,
+  IconEye,
+  IconEyeOff,
+  IconFeed,
+  IconLock,
   IconRefresh,
   IconSearch,
   IconSend,
@@ -46,55 +51,123 @@ export function LoginView({ onSuccess }) {
   }
 
   return (
-    <div className="login-shell">
-      <div className="login-box">
-        <div className="login-brand">
-          <div className="brand-mark">FB</div>
-          <div>
-            <h1>Facebook Page Console</h1>
-            <p className="muted-sm">Sign in with your administrator credentials</p>
+    <div className="login-split">
+      <div className="login-aside">
+        <div className="login-aside-grid" aria-hidden="true" />
+        <div className="login-aside-inner">
+          <div className="login-aside-brand">
+            <div className="brand-mark brand-mark-lg">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.1H7.7v3h2.5V21h3.3z" />
+              </svg>
+            </div>
+            <div>
+              <div className="login-aside-name">Page Console</div>
+              <div className="login-aside-tag">Meta Graph API v27.0</div>
+            </div>
           </div>
+
+          <div className="login-aside-copy">
+            <h2>Direct, transparent control over your Facebook Page.</h2>
+            <p>
+              Inspect live Graph API permissions, review published posts and engagement,
+              and respond to Messenger threads from one focused workspace.
+            </p>
+          </div>
+
+          <ul className="login-feature-list">
+            <li>
+              <span className="feature-icon"><IconFeed /></span>
+              <div>
+                <div className="feature-title">Explicit Post Publishing</div>
+                <div className="feature-desc">Preview and confirm every post before it goes live.</div>
+              </div>
+            </li>
+            <li>
+              <span className="feature-icon"><IconChat /></span>
+              <div>
+                <div className="feature-title">Unified Messenger Inbox</div>
+                <div className="feature-desc">Read threads and reply directly with instant sync.</div>
+              </div>
+            </li>
+            <li>
+              <span className="feature-icon"><IconShield /></span>
+              <div>
+                <div className="feature-title">Encrypted Token Vault</div>
+                <div className="feature-desc">AES-256-GCM server-side storage with live scope checks.</div>
+              </div>
+            </li>
+          </ul>
         </div>
 
-        <form onSubmit={submit} className="login-form">
-          <label className="field-label" htmlFor="login-email">Email address</label>
-          <input
-            id="login-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoComplete="username"
-            placeholder="admin@example.com"
-            autoFocus
-          />
+        <div className="login-aside-foot">
+          <IconLock />
+          <span>Server-side Graph API proxy · Zero tokens in browser storage</span>
+        </div>
+      </div>
 
-          <label className="field-label" htmlFor="login-password">Password</label>
-          <div className="input-group">
-            <input
-              id="login-password"
-              type={showPass ? 'text' : 'password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              autoComplete="current-password"
-              placeholder="Enter password"
-            />
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => setShowPass((v) => !v)}
-            >
-              {showPass ? 'Hide' : 'Show'}
-            </button>
+      <div className="login-main">
+        <div className="login-form-wrap">
+          <div className="login-mobile-brand">
+            <div className="brand-mark">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.1H7.7v3h2.5V21h3.3z" />
+              </svg>
+            </div>
+            <span>Page Console</span>
           </div>
 
-          {error && <div className="alert alert-error">{error}</div>}
+          <div className="login-header">
+            <h1>Sign in</h1>
+            <p className="muted-sm">Enter your administrator or reviewer credentials to continue.</p>
+          </div>
 
-          <button type="submit" className="btn btn-primary btn-full" disabled={busy}>
-            {busy ? 'Signing in...' : 'Sign in'}
-          </button>
-        </form>
+          <form onSubmit={submit} className="login-form">
+            <div className="form-field">
+              <label className="field-label" htmlFor="login-email">Email address</label>
+              <input
+                id="login-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="username"
+                placeholder="name@company.com"
+                autoFocus
+              />
+            </div>
+
+            <div className="form-field">
+              <label className="field-label" htmlFor="login-password">Password</label>
+              <div className="input-with-action">
+                <input
+                  id="login-password"
+                  type={showPass ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                />
+                <button
+                  type="button"
+                  className="input-inline-btn"
+                  onClick={() => setShowPass((v) => !v)}
+                  aria-label={showPass ? 'Hide password' : 'Show password'}
+                  title={showPass ? 'Hide password' : 'Show password'}
+                >
+                  {showPass ? <IconEyeOff /> : <IconEye />}
+                </button>
+              </div>
+            </div>
+
+            {error && <div className="alert alert-error">{error}</div>}
+
+            <button type="submit" className="btn btn-primary btn-lg btn-full" disabled={busy}>
+              {busy ? 'Signing in...' : 'Sign in to console'}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   )
@@ -237,6 +310,7 @@ export function MessengerView({ pages, activePageId, onSelectPage, initialConvId
     return (
       <div className="view-container">
         <div className="empty-state">
+          <div className="empty-icon"><IconChat /></div>
           <h3>No Pages connected</h3>
           <p className="muted-sm">Connect a Facebook Page first to access Messenger conversations.</p>
         </div>
@@ -291,7 +365,7 @@ export function MessengerView({ pages, activePageId, onSelectPage, initialConvId
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search conversations..."
+                placeholder="Search threads..."
               />
             </div>
           </div>
@@ -348,7 +422,9 @@ export function MessengerView({ pages, activePageId, onSelectPage, initialConvId
         <section className="inbox-pane">
           {!selectedId ? (
             <div className="pane-placeholder">
-              <div className="muted-sm">Select a conversation from the left to view and reply.</div>
+              <div className="empty-icon"><IconChat /></div>
+              <div className="strong-text">Select a conversation</div>
+              <div className="muted-sm">Choose a thread from the left to read and reply.</div>
             </div>
           ) : (
             <>
@@ -364,7 +440,7 @@ export function MessengerView({ pages, activePageId, onSelectPage, initialConvId
                     </div>
                   </div>
                 </div>
-                <div className="muted-xs">
+                <div className="muted-xs tabular">
                   {msgsQuery.isValidating ? 'Updating...' : msgsQuery.updatedAt ? `Synced ${formatRelativeTime(msgsQuery.updatedAt)}` : ''}
                 </div>
               </div>
@@ -421,7 +497,7 @@ export function MessengerView({ pages, activePageId, onSelectPage, initialConvId
                 />
                 <button
                   type="button"
-                  className="btn btn-accent send-btn"
+                  className="btn btn-primary send-btn"
                   disabled={!reply.trim() || sending}
                   onClick={sendReply}
                 >
@@ -497,6 +573,7 @@ export function PermissionsView({ pagesQuery, onGoToPages, toast }) {
 
       {!pagesQuery.isLoading && pages.length === 0 && (
         <div className="empty-state">
+          <div className="empty-icon"><IconShield /></div>
           <h3>No Pages connected</h3>
           <p className="muted-sm">Connect a Facebook Page to inspect its granted permissions.</p>
           <button type="button" className="btn btn-primary" onClick={onGoToPages}>Go to Pages</button>
@@ -521,7 +598,7 @@ export function PermissionsView({ pagesQuery, onGoToPages, toast }) {
                   <div className="meta-line">
                     <span className="mono-text">ID {p.id}</span>
                     {p.token_last4 && <span className="mono-text">Token ...{p.token_last4}</span>}
-                    {p.last_checked_at && <span>Last checked {formatDate(p.last_checked_at)}</span>}
+                    {p.last_checked_at && <span>Checked {formatDate(p.last_checked_at)}</span>}
                   </div>
                 </div>
               </div>
@@ -539,9 +616,12 @@ export function PermissionsView({ pagesQuery, onGoToPages, toast }) {
 
             <div className="progress-row">
               <div className="progress-track">
-                <div className="progress-fill" style={{ width: `${pct}%` }} />
+                <div
+                  className={`progress-fill ${pct === 100 ? 'is-full' : ''}`}
+                  style={{ width: `${pct}%` }}
+                />
               </div>
-              <span className="muted-xs">
+              <span className="muted-xs tabular">
                 <IconShield style={{ verticalAlign: '-3px', marginRight: 4 }} />
                 {grantedCount} of {REQUIRED_PERMISSIONS.length} granted
               </span>
@@ -669,13 +749,13 @@ export function PromptsView({ toast }) {
                 <h3>Facebook Agent Prompt</h3>
                 <p className="muted-xs">Applied to Facebook Page AI workflows.</p>
               </div>
-              <span className={`char-badge ${fbPrompt.length > 7200 ? 'warn' : ''}`}>
+              <span className={`char-badge tabular ${fbPrompt.length > 7200 ? 'warn' : ''}`}>
                 {fbPrompt.length} / {PROMPT_MAX}
               </span>
             </div>
 
             <div className="token-chips">
-              <span className="muted-xs">Insert variable:</span>
+              <span className="muted-xs">Variables:</span>
               <button type="button" className="chip-btn" onClick={() => insertPlaceholder('fb', '{{page_name}}')}>
                 {'{{page_name}}'}
               </button>
@@ -700,13 +780,13 @@ export function PromptsView({ toast }) {
                 <h3>Messenger Agent Prompt</h3>
                 <p className="muted-xs">Prepended before incoming customer messages.</p>
               </div>
-              <span className={`char-badge ${msPrompt.length > 7200 ? 'warn' : ''}`}>
+              <span className={`char-badge tabular ${msPrompt.length > 7200 ? 'warn' : ''}`}>
                 {msPrompt.length} / {PROMPT_MAX}
               </span>
             </div>
 
             <div className="token-chips">
-              <span className="muted-xs">Insert variable:</span>
+              <span className="muted-xs">Variables:</span>
               <button type="button" className="chip-btn" onClick={() => insertPlaceholder('ms', '{{page_name}}')}>
                 {'{{page_name}}'}
               </button>
@@ -728,7 +808,7 @@ export function PromptsView({ toast }) {
       )}
 
       <div className="prompt-footer-note muted-xs">
-        Tip: Press Ctrl+S (or Cmd+S) any time to save changes.
+        Tip: Press <kbd>Ctrl</kbd>+<kbd>S</kbd> or <kbd>Cmd</kbd>+<kbd>S</kbd> any time to save changes.
       </div>
     </div>
   )

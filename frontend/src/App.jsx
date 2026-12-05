@@ -15,6 +15,7 @@ import {
 } from './cache.js'
 import {
   IconChat,
+  IconCheck,
   IconFeed,
   IconLogout,
   IconMenu,
@@ -208,10 +209,13 @@ export default function App() {
     )
   }
 
-  const navItems = [
+  const workspaceNav = [
     { id: 'pages', label: 'Pages', icon: IconPages, badge: pages.length || null },
-    { id: 'posts', label: 'Posts', icon: IconFeed },
-    { id: 'messenger', label: 'Messenger', icon: IconChat },
+    { id: 'posts', label: 'Posts & Feed', icon: IconFeed },
+    { id: 'messenger', label: 'Messenger', icon: IconChat }
+  ]
+
+  const configNav = [
     { id: 'permissions', label: 'Permissions', icon: IconShield },
     { id: 'prompts', label: 'AI Prompts', icon: IconSliders }
   ]
@@ -221,80 +225,106 @@ export default function App() {
     return route.view === id
   }
 
+  const topTitleMap = {
+    pages: 'Pages',
+    posts: 'Posts & Feed',
+    'post-detail': 'Post Inspector',
+    messenger: 'Messenger Inbox',
+    permissions: 'Permissions & Token Health',
+    prompts: 'AI Prompts'
+  }
+
+  const renderNavGroup = (items) => items.map((item) => {
+    const Icon = item.icon
+    const active = isNavActive(item.id)
+    return (
+      <button
+        key={item.id}
+        type="button"
+        className={active ? 'nav-btn active' : 'nav-btn'}
+        onClick={() => handleNavClick(item.id)}
+        onMouseEnter={() => handleNavHover(item.id)}
+      >
+        <Icon className="nav-icon" />
+        <span className="grow">{item.label}</span>
+        {item.badge != null && <span className="nav-count">{item.badge}</span>}
+      </button>
+    )
+  })
+
   return (
     <div className="app-shell">
-      <header className="mobile-bar">
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={() => setMobileMenu((v) => !v)}
-          aria-label="Toggle navigation"
-        >
-          {mobileMenu ? <IconX /> : <IconMenu />}
-        </button>
-        <div className="mobile-brand">Facebook Page Console</div>
-        <div style={{ width: 32 }} />
-      </header>
-
       {mobileMenu && <div className="sidebar-backdrop" onClick={() => setMobileMenu(false)} />}
 
       <aside className={mobileMenu ? 'sidebar open' : 'sidebar'}>
         <div className="sidebar-top">
           <div className="brand-lockup" onClick={() => navigateHash('pages')}>
-            <div className="brand-mark">FB</div>
+            <div className="brand-mark">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.1H7.7v3h2.5V21h3.3z" />
+              </svg>
+            </div>
             <div className="min-w-0">
               <div className="brand-title">Page Console</div>
-              <div className="brand-sub">Meta Workspace</div>
+              <div className="brand-sub">Meta Graph v27.0</div>
             </div>
           </div>
 
           {pages.length > 0 && (
             <div className="workspace-switcher">
               <label className="switcher-label" htmlFor="sidebar-page-select">Active Page</label>
-              <select
-                id="sidebar-page-select"
-                value={activePageId || pages[0].id}
-                onChange={(e) => {
-                  const pid = e.target.value
-                  selectActivePage(pid)
-                  if (route.view === 'posts' || route.view === 'post-detail') {
-                    navigateHash(`pages/${pid}/posts`)
-                  } else if (route.view === 'messenger') {
-                    navigateHash(`messenger/${pid}`)
-                  }
-                }}
-              >
-                {pages.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
+              <div className="switcher-select-wrap">
+                {routePage?.picture_url ? (
+                  <img className="switcher-avatar" src={routePage.picture_url} alt="" />
+                ) : (
+                  <span className="switcher-avatar switcher-avatar-fb">{getInitials(routePage?.name)}</span>
+                )}
+                <select
+                  id="sidebar-page-select"
+                  value={activePageId || pages[0].id}
+                  onChange={(e) => {
+                    const pid = e.target.value
+                    selectActivePage(pid)
+                    if (route.view === 'posts' || route.view === 'post-detail') {
+                      navigateHash(`pages/${pid}/posts`)
+                    } else if (route.view === 'messenger') {
+                      navigateHash(`messenger/${pid}`)
+                    }
+                  }}
+                >
+                  {pages.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </div>
             </div>
           )}
 
-          <nav className="sidebar-nav" aria-label="Main navigation">
-            {navItems.map((item) => {
-              const Icon = item.icon
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={isNavActive(item.id) ? 'nav-btn active' : 'nav-btn'}
-                  onClick={() => handleNavClick(item.id)}
-                  onMouseEnter={() => handleNavHover(item.id)}
-                >
-                  <Icon />
-                  <span className="grow">{item.label}</span>
-                  {item.badge != null && <span className="nav-count">{item.badge}</span>}
-                </button>
-              )
-            })}
-          </nav>
+          <div className="nav-section">
+            <div className="nav-section-label">Workspace</div>
+            <nav className="sidebar-nav" aria-label="Workspace navigation">
+              {renderNavGroup(workspaceNav)}
+            </nav>
+          </div>
+
+          <div className="nav-section">
+            <div className="nav-section-label">Configuration</div>
+            <nav className="sidebar-nav" aria-label="Configuration navigation">
+              {renderNavGroup(configNav)}
+            </nav>
+          </div>
         </div>
 
         <div className="sidebar-footer">
+          <div className="compliance-note">
+            Posts publish only on explicit owner action.
+          </div>
           <div className="account-row">
             <div className="avatar-xs avatar-fallback">{getInitials(user)}</div>
-            <div className="account-email" title={user}>{user}</div>
+            <div className="account-info">
+              <div className="account-email" title={user}>{user}</div>
+              <div className="account-role">Administrator</div>
+            </div>
             <button
               type="button"
               className="icon-btn"
@@ -305,40 +335,39 @@ export default function App() {
               <IconLogout />
             </button>
           </div>
-          <div className="compliance-note">
-            Posts publish only on explicit owner action.
-          </div>
         </div>
       </aside>
 
-      <main className="workspace-main">
-        {route.view === 'pages' && (
-          <PagesView
-            pagesQuery={pagesQuery}
-            onOpenPosts={(p) => {
-              selectActivePage(p.id)
-              navigateHash(`pages/${p.id}/posts`)
-            }}
-            onOpenMessenger={(p) => {
-              selectActivePage(p.id)
-              navigateHash(`messenger/${p.id}`)
-            }}
-            toast={toast}
-          />
-        )}
+      <div className="main-column">
+        <header className="topbar">
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="icon-btn mobile-only-btn"
+              onClick={() => setMobileMenu((v) => !v)}
+              aria-label="Toggle navigation"
+            >
+              {mobileMenu ? <IconX /> : <IconMenu />}
+            </button>
+            <div className="topbar-crumb">
+              <span className="topbar-root">Console</span>
+              <span className="topbar-sep">/</span>
+              <span className="topbar-current">{topTitleMap[route.view] || 'Pages'}</span>
+            </div>
+          </div>
 
-        {route.view === 'posts' && (
-          routePage ? (
-            <PostsView
-              page={routePage}
-              onBack={() => navigateHash('pages')}
-              onOpenPost={(p) => {
-                setSelectedPostCache(p)
-                navigateHash(`pages/${routePage.id}/posts/${p.id}`)
-              }}
-              toast={toast}
-            />
-          ) : (
+          <div className="topbar-right">
+            {routePage && (
+              <div className="topbar-page-pill" title={`Page ID ${routePage.id}`}>
+                <span className="live-dot" />
+                <span className="topbar-page-name">{routePage.name}</span>
+              </div>
+            )}
+          </div>
+        </header>
+
+        <main className="workspace-main">
+          {route.view === 'pages' && (
             <PagesView
               pagesQuery={pagesQuery}
               onOpenPosts={(p) => {
@@ -351,50 +380,80 @@ export default function App() {
               }}
               toast={toast}
             />
-          )
-        )}
+          )}
 
-        {route.view === 'post-detail' && routePage && (
-          <PostDetailView
-            page={routePage}
-            postId={route.postId}
-            initialPost={resolvedPost}
-            onBack={() => navigateHash(`pages/${routePage.id}/posts`)}
-          />
-        )}
+          {route.view === 'posts' && (
+            routePage ? (
+              <PostsView
+                page={routePage}
+                onBack={() => navigateHash('pages')}
+                onOpenPost={(p) => {
+                  setSelectedPostCache(p)
+                  navigateHash(`pages/${routePage.id}/posts/${p.id}`)
+                }}
+                toast={toast}
+              />
+            ) : (
+              <PagesView
+                pagesQuery={pagesQuery}
+                onOpenPosts={(p) => {
+                  selectActivePage(p.id)
+                  navigateHash(`pages/${p.id}/posts`)
+                }}
+                onOpenMessenger={(p) => {
+                  selectActivePage(p.id)
+                  navigateHash(`messenger/${p.id}`)
+                }}
+                toast={toast}
+              />
+            )
+          )}
 
-        {route.view === 'messenger' && (
-          <MessengerView
-            pages={pages}
-            activePageId={route.pageId || activePageId}
-            initialConvId={route.convId || ''}
-            onSelectPage={(pid) => {
-              selectActivePage(pid)
-              navigateHash(`messenger/${pid}`)
-            }}
-            onConvRouteChange={(pid, cid) => {
-              navigateHash(`messenger/${pid}/${encodeURIComponent(cid)}`)
-            }}
-            toast={toast}
-          />
-        )}
+          {route.view === 'post-detail' && routePage && (
+            <PostDetailView
+              page={routePage}
+              postId={route.postId}
+              initialPost={resolvedPost}
+              onBack={() => navigateHash(`pages/${routePage.id}/posts`)}
+            />
+          )}
 
-        {route.view === 'permissions' && (
-          <PermissionsView
-            pagesQuery={pagesQuery}
-            onGoToPages={() => navigateHash('pages')}
-            toast={toast}
-          />
-        )}
+          {route.view === 'messenger' && (
+            <MessengerView
+              pages={pages}
+              activePageId={route.pageId || activePageId}
+              initialConvId={route.convId || ''}
+              onSelectPage={(pid) => {
+                selectActivePage(pid)
+                navigateHash(`messenger/${pid}`)
+              }}
+              onConvRouteChange={(pid, cid) => {
+                navigateHash(`messenger/${pid}/${encodeURIComponent(cid)}`)
+              }}
+              toast={toast}
+            />
+          )}
 
-        {route.view === 'prompts' && <PromptsView toast={toast} />}
-      </main>
+          {route.view === 'permissions' && (
+            <PermissionsView
+              pagesQuery={pagesQuery}
+              onGoToPages={() => navigateHash('pages')}
+              toast={toast}
+            />
+          )}
+
+          {route.view === 'prompts' && <PromptsView toast={toast} />}
+        </main>
+      </div>
 
       {toasts.length > 0 && (
         <div className="toast-stack" role="status" aria-live="polite">
           {toasts.map((t) => (
             <div key={t.id} className={`toast-item toast-${t.tone}`}>
-              {t.message}
+              <span className="toast-icon">
+                {t.tone === 'ok' ? <IconCheck /> : <IconX />}
+              </span>
+              <span>{t.message}</span>
             </div>
           ))}
         </div>
