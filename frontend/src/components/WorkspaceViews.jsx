@@ -68,7 +68,7 @@ export function LoginView({ onSuccess }) {
           </div>
 
           <div className="login-aside-copy">
-            <h2>Direct, transparent control over your Facebook Page.</h2>
+            <h2>Direct, transparent control over your Agent Page.</h2>
             <p>
               Inspect live Graph API permissions, review published posts and engagement,
               and respond to Messenger threads from one focused workspace.
@@ -312,7 +312,7 @@ export function MessengerView({ pages, activePageId, onSelectPage, initialConvId
         <div className="empty-state">
           <div className="empty-icon"><IconChat /></div>
           <h3>No Pages connected</h3>
-          <p className="muted-sm">Connect a Facebook Page first to access Messenger conversations.</p>
+          <p className="muted-sm">Connect an Agent Page first to access Messenger conversations.</p>
         </div>
       </div>
     )
@@ -575,7 +575,7 @@ export function PermissionsView({ pagesQuery, onGoToPages, toast }) {
         <div className="empty-state">
           <div className="empty-icon"><IconShield /></div>
           <h3>No Pages connected</h3>
-          <p className="muted-sm">Connect a Facebook Page to inspect its granted permissions.</p>
+          <p className="muted-sm">Connect an Agent Page to inspect its granted permissions.</p>
           <button type="button" className="btn btn-primary" onClick={onGoToPages}>Go to Pages</button>
         </div>
       )}
@@ -709,7 +709,7 @@ export function PromptsView({ toast }) {
       <div className="view-header">
         <div>
           <h1>AI Prompts</h1>
-          <p className="view-subtitle">Configure system instructions for Facebook Page and Messenger AI agents.</p>
+          <p className="view-subtitle">Configure system instructions for Agent Page and Messenger AI agents.</p>
         </div>
         <div className="header-actions">
           {dirty && (
@@ -746,8 +746,8 @@ export function PromptsView({ toast }) {
           <div className="surface-card prompt-card">
             <div className="prompt-card-head">
               <div>
-                <h3>Facebook Agent Prompt</h3>
-                <p className="muted-xs">Applied to Facebook Page AI workflows.</p>
+                <h3>Agent Prompt</h3>
+                <p className="muted-xs">Applied to Agent Page AI workflows.</p>
               </div>
               <span className={`char-badge tabular ${fbPrompt.length > 7200 ? 'warn' : ''}`}>
                 {fbPrompt.length} / {PROMPT_MAX}
@@ -770,7 +770,7 @@ export function PromptsView({ toast }) {
               value={fbPrompt}
               onChange={(e) => { setFbPrompt(e.target.value); setDirty(true) }}
               maxLength={PROMPT_MAX}
-              placeholder="Write instructions for the Facebook Page AI agent..."
+              placeholder="Write instructions for the Agent Page AI agent..."
             />
           </div>
 

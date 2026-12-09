@@ -153,7 +153,7 @@ function AddPageModal({ onSaved, onClose, toast }) {
       <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <div>
-            <h3>Connect Facebook Page</h3>
+            <h3>Connect Agent Page</h3>
             <p className="muted-sm">Tokens are verified live and encrypted on the server (AES-256-GCM).</p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
@@ -342,7 +342,7 @@ export function PagesView({ pagesQuery, onOpenPosts, onOpenMessenger, toast }) {
       {!pagesQuery.isLoading && pages && pages.length === 0 && (
         <div className="empty-state">
           <div className="empty-icon"><IconPages /></div>
-          <h3>No Facebook Pages connected</h3>
+          <h3>No Agent Pages connected</h3>
           <p className="muted-sm">Connect your Page using a valid Page access token to view posts and Messenger threads.</p>
           <button type="button" className="btn btn-primary" onClick={() => setShowAdd(true)}>
             <IconPlus />
@@ -377,7 +377,7 @@ export function PagesView({ pagesQuery, onOpenPosts, onOpenMessenger, toast }) {
                       </span>
                     </div>
                     <div className="meta-line">
-                      <span>{p.category || 'Facebook Page'}</span>
+                      <span>{p.category || 'Agent Page'}</span>
                       {p.followers > 0 && <span className="tabular">{p.followers.toLocaleString()} followers</span>}
                       <span className="mono-text">ID {p.id}</span>
                       {p.token_last4 && <span className="mono-text">Token ...{p.token_last4}</span>}
@@ -505,7 +505,7 @@ function CreatePostModal({ page, onClose, onPublished, toast }) {
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 maxLength={2000}
-                placeholder="Write the message to publish on your Facebook Page..."
+                placeholder="Write the message to publish on your Agent Page..."
                 autoFocus
               />
               <div className="char-counter tabular">{message.length} / 2000</div>
@@ -737,7 +737,7 @@ export function PostsView({ page, onBack, onOpenPost, toast }) {
                       rel="noreferrer"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <span>Facebook</span>
+                      <span>Agent</span>
                       <IconExternal />
                     </a>
                   )}
@@ -816,7 +816,7 @@ export function PostDetailView({ page, postId, initialPost, onBack }) {
               </div>
               {post.permalink_url && (
                 <a className="btn btn-secondary btn-sm" href={post.permalink_url} target="_blank" rel="noreferrer">
-                  <span>Open on Facebook</span>
+                  <span>Open on Agent</span>
                   <IconExternal />
                 </a>
               )}
@@ -870,7 +870,7 @@ export function PostDetailView({ page, postId, initialPost, onBack }) {
               {comments.map((c, idx) => (
                 <div className="comment-item" key={idx}>
                   <div className="comment-head">
-                    <span className="strong-text">{c.name || 'Facebook User'}</span>
+                    <span className="strong-text">{c.name || 'Agent User'}</span>
                     <span className="muted-xs tabular">{formatDate(c.created_time)}</span>
                   </div>
                   <div className="comment-text">{c.message}</div>

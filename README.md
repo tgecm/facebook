@@ -1,6 +1,6 @@
-# Facebook Page Dashboard — facebook.crossmart.shop
+# Agent Console — agent.crossmart.shop
 
-Standalone admin dashboard for one Facebook Page (E-commerce Myanmar,
+Standalone admin dashboard for one Agent Page (E-commerce Myanmar,
 Page ID 114696028361186). Built for the Meta App Review of the SarPyan app
 (App ID 1181819004186961): it gives reviewers a real end-to-end UI for
 `pages_read_engagement` (list the Page's own posts with engagement) and

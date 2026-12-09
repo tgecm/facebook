@@ -1,6 +1,6 @@
-// Facebook Page Dashboard backend.
+// Agent Console backend.
 //
-// Standalone admin dashboard for Facebook Pages (E-commerce Myanmar first).
+// Standalone admin dashboard for Agent Pages (E-commerce Myanmar first).
 // Serves the React frontend and proxies Graph API calls server-side only.
 // Page access tokens are stored encrypted (AES-256-GCM) in SQLite; they
 // are never sent to the browser, never logged, and never in git.
@@ -1412,7 +1412,7 @@ const postEngagementFields = "id,likes.summary(true),comments.summary(true),reac
 func handlePosts(w http.ResponseWriter, r *http.Request, pageID string) {
 	token, err := getPageToken(pageID)
 	if err != nil {
-		writeErr(w, http.StatusServiceUnavailable, "Facebook Page is not connected yet.")
+		writeErr(w, http.StatusServiceUnavailable, "Agent Page is not connected yet.")
 		return
 	}
 	if r.Method == http.MethodGet {
@@ -1559,7 +1559,7 @@ func handlePostDetail(w http.ResponseWriter, r *http.Request, pageID, postID str
 	}
 	token, err := getPageToken(pageID)
 	if err != nil {
-		writeErr(w, http.StatusServiceUnavailable, "Facebook Page is not connected yet.")
+		writeErr(w, http.StatusServiceUnavailable, "Agent Page is not connected yet.")
 		return
 	}
 	// Post itself: safe fields only (see postSafeFields).
@@ -1818,7 +1818,7 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request, pageID, convID st
 	}
 	token, err := getPageToken(pageID)
 	if err != nil {
-		writeErr(w, http.StatusServiceUnavailable, "Facebook Page is not connected yet.")
+		writeErr(w, http.StatusServiceUnavailable, "Agent Page is not connected yet.")
 		return
 	}
 	pageName := cfg.PageName
@@ -2080,6 +2080,6 @@ func main() {
 		http.ServeFile(w, r, cfg.StaticDir+"/index.html")
 	})
 	addr := "127.0.0.1:" + cfg.Port
-	log.Printf("facebook dashboard listening on %s (page %s)", addr, cfg.PageID)
+	log.Printf("agent console listening on %s (page %s)", addr, cfg.PageID)
 	log.Fatal(http.ListenAndServe(addr, securityHeaders(mux)))
 }
