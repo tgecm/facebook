@@ -58,12 +58,12 @@ export function LoginView({ onSuccess }) {
           <div className="login-aside-brand">
             <div className="brand-mark brand-mark-lg">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.1H7.7v3h2.5V21h3.3z" />
+                <path d="M12 2.5L21 21h-3.6l-1.9-4.6H8.5L6.6 21H3L12 2.5zm0 7.1l-2.4 5.8h4.8L12 9.6z" />
               </svg>
             </div>
             <div>
-              <div className="login-aside-name">Page Console</div>
-              <div className="login-aside-tag">Meta Graph API v27.0</div>
+              <div className="login-aside-name">Agent Console</div>
+              <div className="login-aside-tag">Agent API v27.0</div>
             </div>
           </div>
 
@@ -111,10 +111,10 @@ export function LoginView({ onSuccess }) {
           <div className="login-mobile-brand">
             <div className="brand-mark">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.1H7.7v3h2.5V21h3.3z" />
+                <path d="M12 2.5L21 21h-3.6l-1.9-4.6H8.5L6.6 21H3L12 2.5zm0 7.1l-2.4 5.8h4.8L12 9.6z" />
               </svg>
             </div>
-            <span>Page Console</span>
+            <span>Agent Console</span>
           </div>
 
           <div className="login-header">
@@ -556,7 +556,7 @@ export function PermissionsView({ pagesQuery, onGoToPages, toast }) {
         <div>
           <h1>Permissions & Token Health</h1>
           <p className="view-subtitle">
-            Stored Meta Graph API scopes load instantly from SQLite. Run a live re-check any time.
+            Stored Agent API scopes load instantly from SQLite. Run a live re-check any time.
           </p>
         </div>
       </div>

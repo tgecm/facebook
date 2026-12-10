@@ -261,12 +261,12 @@ export default function App() {
           <div className="brand-lockup" onClick={() => navigateHash('pages')}>
             <div className="brand-mark">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.1H7.7v3h2.5V21h3.3z" />
+                <path d="M12 2.5L21 21h-3.6l-1.9-4.6H8.5L6.6 21H3L12 2.5zm0 7.1l-2.4 5.8h4.8L12 9.6z" />
               </svg>
             </div>
             <div className="min-w-0">
-              <div className="brand-title">Page Console</div>
-              <div className="brand-sub">Meta Graph v27.0</div>
+              <div className="brand-title">Agent Console</div>
+              <div className="brand-sub">Agent API v27.0</div>
             </div>
           </div>
 
