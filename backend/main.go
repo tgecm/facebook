@@ -13,6 +13,7 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"database/sql"
 	"encoding/base64"
@@ -57,16 +58,15 @@ var cfg config
 
 var db *sql.DB
 
-// ---- sessions (in-memory only) ----
+// ---- sessions (stored in SQLite, survive restarts) ----
+//
+// One access key, up to 5 signed-in devices at a time. Each session
+// lasts 30 days; signing in on a 6th device signs out the oldest one.
+// Only the SHA-256 hash of the session token is stored.
 
-type session struct {
-	email   string
-	expires time.Time
-}
-
-var (
-	sessions   = map[string]session{}
-	sessionsMu sync.Mutex
+const (
+	sessionLifetime = 30 * 24 * time.Hour
+	maxSessions     = 5
 )
 
 func newSessionToken() string {
@@ -77,11 +77,23 @@ func newSessionToken() string {
 	return hex.EncodeToString(b)
 }
 
+func sessionTokenHash(tok string) string {
+	sum := sha256.Sum256([]byte(tok))
+	return hex.EncodeToString(sum[:])
+}
+
 func createSession(w http.ResponseWriter, email string) {
 	tok := newSessionToken()
-	sessionsMu.Lock()
-	sessions[tok] = session{email: email, expires: time.Now().Add(12 * time.Hour)}
-	sessionsMu.Unlock()
+	now := time.Now().UTC()
+	if db != nil {
+		_, _ = db.Exec(`DELETE FROM sessions WHERE expires_at <= ?`, now.Format(time.RFC3339))
+		if _, err := db.Exec(`INSERT INTO sessions(token_hash, email, created_at, expires_at) VALUES(?,?,?,?)`,
+			sessionTokenHash(tok), email, now.Format(time.RFC3339), now.Add(sessionLifetime).Format(time.RFC3339)); err != nil {
+			log.Printf("create session failed: %v", err)
+		}
+		// Keep only the newest maxSessions sessions.
+		_, _ = db.Exec(`DELETE FROM sessions WHERE token_hash NOT IN (SELECT token_hash FROM sessions ORDER BY created_at DESC LIMIT ?)`, maxSessions)
+	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     "fb_dash_session",
 		Value:    tok,
@@ -89,30 +101,31 @@ func createSession(w http.ResponseWriter, email string) {
 		HttpOnly: true,
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
-		MaxAge:   12 * 3600,
+		MaxAge:   int(sessionLifetime.Seconds()),
 	})
 }
 
 func authedEmail(r *http.Request) (string, bool) {
 	c, err := r.Cookie("fb_dash_session")
-	if err != nil || c.Value == "" {
+	if err != nil || c.Value == "" || db == nil {
 		return "", false
 	}
-	sessionsMu.Lock()
-	defer sessionsMu.Unlock()
-	s, ok := sessions[c.Value]
-	if !ok || time.Now().After(s.expires) {
-		delete(sessions, c.Value)
+	var email, expires string
+	err = db.QueryRow(`SELECT email, expires_at FROM sessions WHERE token_hash = ?`, sessionTokenHash(c.Value)).Scan(&email, &expires)
+	if err != nil {
 		return "", false
 	}
-	return s.email, true
+	exp, perr := time.Parse(time.RFC3339, expires)
+	if perr != nil || time.Now().UTC().After(exp) {
+		_, _ = db.Exec(`DELETE FROM sessions WHERE token_hash = ?`, sessionTokenHash(c.Value))
+		return "", false
+	}
+	return email, true
 }
 
 func clearSession(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie("fb_dash_session"); err == nil {
-		sessionsMu.Lock()
-		delete(sessions, c.Value)
-		sessionsMu.Unlock()
+	if c, err := r.Cookie("fb_dash_session"); err == nil && db != nil {
+		_, _ = db.Exec(`DELETE FROM sessions WHERE token_hash = ?`, sessionTokenHash(c.Value))
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: "fb_dash_session", Value: "", Path: "/",
@@ -325,6 +338,7 @@ var schemaStmts = []string{
 	`CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, page_id TEXT, conversation_id TEXT, message_id TEXT UNIQUE, sender_psid TEXT, sender_name TEXT, direction TEXT, text TEXT, created_time TEXT)`,
 	`CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_message_id ON messages(message_id)`,
 	`CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT)`,
+	`CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, email TEXT, created_at TEXT, expires_at TEXT)`,
 	`CREATE TABLE IF NOT EXISTS conversations(conversation_id TEXT PRIMARY KEY, page_id TEXT, participant_name TEXT, participant_psid TEXT, updated_time TEXT, message_count INTEGER)`,
 }
 
