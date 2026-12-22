@@ -463,11 +463,61 @@ func getPageToken(pageID string) (string, error) {
 // ---- conversations / messages storage ----
 
 type convInfo struct {
-	ConversationID  string `json:"conversation_id"`
-	ParticipantName string `json:"participant_name"`
-	ParticipantPSID string `json:"participant_psid"`
-	UpdatedTime     string `json:"updated_time"`
-	MessageCount    int    `json:"message_count"`
+	ConversationID     string `json:"conversation_id"`
+	ParticipantName    string `json:"participant_name"`
+	ParticipantPSID    string `json:"participant_psid"`
+	ParticipantPicture string `json:"participant_picture,omitempty"`
+	UpdatedTime        string `json:"updated_time"`
+	MessageCount       int    `json:"message_count"`
+}
+
+// Profile pictures are cached in memory for a day; they are display-only
+// and never stored in the database.
+var profilePicCache = struct {
+	sync.Mutex
+	m map[string]struct {
+		url string
+		at  time.Time
+	}
+}{m: map[string]struct {
+	url string
+	at  time.Time
+}{}}
+
+func profilePic(token, psid string) string {
+	if psid == "" {
+		return ""
+	}
+	profilePicCache.Lock()
+	if e, ok := profilePicCache.m[psid]; ok && time.Since(e.at) < 24*time.Hour {
+		profilePicCache.Unlock()
+		return e.url
+	}
+	profilePicCache.Unlock()
+
+	status, data, err := graphRequestToken(token, http.MethodGet, "/"+psid+"?fields=first_name,last_name,profile_pic", nil)
+	if err != nil || status != http.StatusOK {
+		log.Printf("profile pic fetch failed: status %d err %v graph %s", status, err, graphErrorText(data))
+		return ""
+	}
+	var p struct {
+		FirstName  string `json:"first_name"`
+		ProfilePic string `json:"profile_pic"`
+	}
+	if json.Unmarshal(data, &p) != nil {
+		return ""
+	}
+	if p.ProfilePic == "" {
+		log.Printf("profile pic empty for psid %s (first_name present: %v)", psid, p.FirstName != "")
+		return ""
+	}
+	profilePicCache.Lock()
+	profilePicCache.m[psid] = struct {
+		url string
+		at  time.Time
+	}{p.ProfilePic, time.Now()}
+	profilePicCache.Unlock()
+	return p.ProfilePic
 }
 
 type messageInfo struct {
@@ -1164,6 +1214,15 @@ func handleConversations(w http.ResponseWriter, r *http.Request, pageID string) 
 		}
 		convs = append(convs, ci)
 	}
+	var wg sync.WaitGroup
+	for i := range convs {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			convs[i].ParticipantPicture = profilePic(token, convs[i].ParticipantPSID)
+		}(i)
+	}
+	wg.Wait()
 	writeJSON(w, http.StatusOK, map[string]any{"conversations": convs})
 }
 
@@ -1433,6 +1492,18 @@ func handleAPI(w http.ResponseWriter, r *http.Request) {
 		requireAuth(handleMe)(w, r)
 	case path == "pages":
 		requireAuth(handlePagesList)(w, r)
+	case path == "connect/status":
+		requireAuth(handleConnectStatus)(w, r)
+	case path == "connect/secret":
+		requireAuth(handleConnectSecret)(w, r)
+	case path == "connect/start":
+		requireAuth(handleConnectStart)(w, r)
+	case path == "connect/callback":
+		handleConnectCallback(w, r)
+	case path == "connect/pages":
+		requireAuth(handleConnectPages)(w, r)
+	case path == "connect/select":
+		requireAuth(handleConnectSelect)(w, r)
 	case len(parts) == 3 && parts[0] == "pages" && validID(parts[1]) && parts[2] == "webhook":
 		requireAuth(func(w http.ResponseWriter, r *http.Request) { handleWebhookStatus(w, r, parts[1]) })(w, r)
 	case len(parts) == 4 && parts[0] == "pages" && validID(parts[1]) && parts[2] == "webhook" && parts[3] == "subscribe":

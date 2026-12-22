@@ -2142,3 +2142,25 @@ textarea::placeholder {
   color: var(--ok);
   flex: none;
 }
+
+/* One-click Page connect */
+.connect-panel {
+  margin: 4px 0 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+.connect-panel .page-select-list { width: 100%; }
+.connect-secret-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 520px;
+}
+.connect-secret-row {
+  display: flex;
+  gap: 8px;
+}
+.connect-secret-row .input { flex: 1; min-width: 0; }

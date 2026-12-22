@@ -28,6 +28,16 @@ export const api = {
   logout: () => req('/api/logout', { method: 'POST', body: '{}' }),
   me: () => req('/api/me'),
   pages: () => req('/api/pages'),
+  connectStatus: () => req('/api/connect/status'),
+  connectSecret: (secret) => req('/api/connect/secret', {
+    method: 'POST',
+    body: JSON.stringify({ secret })
+  }),
+  connectPages: () => req('/api/connect/pages'),
+  connectSelect: (pageId) => req('/api/connect/select', {
+    method: 'POST',
+    body: JSON.stringify({ page_id: pageId })
+  }),
   webhookStatus: (pageId) => req(`/api/pages/${pageId}/webhook`),
   subscribeWebhook: (pageId) => req(`/api/pages/${pageId}/webhook/subscribe`, {
     method: 'POST',

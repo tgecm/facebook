@@ -10,7 +10,7 @@ import {
   useCachedQuery
 } from './cache.js'
 import { IconCheck, IconLogout, IconX } from './icons.jsx'
-import { getInitials, LoginView, MessengerView, WebhookBar } from './components/WorkspaceViews.jsx'
+import { ConnectPanel, getInitials, LoginView, MessengerView, WebhookBar } from './components/WorkspaceViews.jsx'
 
 export default function App() {
   const initialHint = useMemo(() => {
@@ -149,6 +149,14 @@ export default function App() {
                 <p className="muted-sm">No Page is connected to this console yet.</p>
               </div>
             )}
+
+            <ConnectPanel
+              toast={toast}
+              onConnected={async (page) => {
+                await pagesQuery.refetch()
+                setActivePageId(page.id)
+              }}
+            />
 
             <div className="page-select-list">
               {pages.map((p) => (

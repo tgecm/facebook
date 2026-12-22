@@ -362,7 +362,11 @@ export function MessengerView({ pages, activePageId, onSelectPage, initialConvId
                   onClick={() => selectConversation(c)}
                   onMouseEnter={() => prefetchMessages(cid)}
                 >
-                  <div className="avatar-sm avatar-fallback">{getInitials(name)}</div>
+                  {c.participant_picture ? (
+                    <img className="avatar-sm" src={c.participant_picture} alt="" />
+                  ) : (
+                    <div className="avatar-sm avatar-fallback">{getInitials(name)}</div>
+                  )}
                   <div className="grow min-w-0">
                     <div className="thread-top">
                       <span className="thread-name">{name}</span>
@@ -389,9 +393,13 @@ export function MessengerView({ pages, activePageId, onSelectPage, initialConvId
             <>
               <div className="pane-header">
                 <div className="page-identity">
-                  <div className="avatar-sm avatar-fallback">
-                    {getInitials(selectedConv?.participant_name || 'Customer')}
-                  </div>
+                  {selectedConv?.participant_picture ? (
+                    <img className="avatar-sm" src={selectedConv.participant_picture} alt="" />
+                  ) : (
+                    <div className="avatar-sm avatar-fallback">
+                      {getInitials(selectedConv?.participant_name || 'Customer')}
+                    </div>
+                  )}
                   <div>
                     <div className="strong-text">{selectedConv?.participant_name || 'Conversation'}</div>
                     <div className="muted-xs mono-text">
@@ -521,6 +529,127 @@ export function WebhookBar({ pageId, toast }) {
         {busy ? 'Subscribing...' : state.subscribed ? 'Re-subscribe' : 'Subscribe'}
       </button>
       {state.subscribed && <IconCheck className="webhook-check" />}
+    </div>
+  )
+}
+
+
+export function ConnectPanel({ onConnected, toast }) {
+  const [secretSet, setSecretSet] = useState(null)
+  const [secret, setSecret] = useState('')
+  const [pickPages, setPickPages] = useState([])
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    api.connectStatus()
+      .then((d) => setSecretSet(Boolean(d.secret_set)))
+      .catch(() => setSecretSet(false))
+    const params = new URLSearchParams(window.location.search)
+    const mode = params.get('connect')
+    if (mode) {
+      window.history.replaceState({}, '', window.location.pathname)
+    }
+    if (mode === 'pick') {
+      api.connectPages()
+        .then((d) => setPickPages(d.pages || []))
+        .catch(() => setError('Connect session expired. Try Connect Page again.'))
+    } else if (mode === 'error') {
+      setError('Connecting did not finish. Try Connect Page again.')
+    }
+  }, [])
+
+  async function saveSecret(e) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await api.connectSecret(secret.trim())
+      setSecret('')
+      setSecretSet(true)
+      toast('App secret saved. Now connect your Page.')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function pick(page) {
+    setBusy(true)
+    setError('')
+    try {
+      const d = await api.connectSelect(page.id)
+      setPickPages([])
+      toast(`${d.page.name} connected.`)
+      onConnected(d.page)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="connect-panel">
+      {error && <div className="alert alert-error">{error}</div>}
+
+      {pickPages.length > 0 ? (
+        <>
+          <p className="strong-text">Choose the Page to connect</p>
+          <div className="page-select-list">
+            {pickPages.map((p) => (
+              <button
+                type="button"
+                key={p.id}
+                className="page-select-item"
+                disabled={busy}
+                onClick={() => pick(p)}
+              >
+                {p.picture_url ? (
+                  <img className="avatar-md" src={p.picture_url} alt="" />
+                ) : (
+                  <span className="avatar-md avatar-fallback">{getInitials(p.name)}</span>
+                )}
+                <span className="grow min-w-0">
+                  <span className="strong-text">{p.name}</span>
+                  <span className="muted-xs mono-text">Page ID {p.id}</span>
+                </span>
+                <span className="muted-sm">Connect</span>
+              </button>
+            ))}
+          </div>
+        </>
+      ) : secretSet === false ? (
+        <form onSubmit={saveSecret} className="connect-secret-form">
+          <p className="muted-sm">
+            One-time setup: paste the app secret from your Meta app settings.
+            It is stored encrypted on the server and never shown again.
+          </p>
+          <div className="connect-secret-row">
+            <input
+              type="password"
+              className="input"
+              placeholder="App secret"
+              value={secret}
+              onChange={(e) => setSecret(e.target.value)}
+              autoComplete="off"
+            />
+            <button type="submit" className="btn btn-primary" disabled={busy || !secret.trim()}>
+              Save
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={secretSet === null}
+          onClick={() => { window.location.href = '/api/connect/start' }}
+        >
+          Connect Page
+        </button>
+      )}
     </div>
   )
 }
