@@ -21,9 +21,9 @@ async function req(path, options = {}) {
 }
 
 export const api = {
-  login: (email, password) => req('/api/login', {
+  login: (key) => req('/api/login', {
     method: 'POST',
-    body: JSON.stringify({ email, password })
+    body: JSON.stringify({ key })
   }),
   logout: () => req('/api/logout', { method: 'POST', body: '{}' }),
   me: () => req('/api/me'),

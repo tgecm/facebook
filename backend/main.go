@@ -42,10 +42,7 @@ const graphBase = "https://graph.facebook.com/v27.0"
 
 type config struct {
 	Port               string
-	AdminEmail         string
-	AdminPassHash      string
-	ReviewerEmail      string
-	ReviewerPassHash   string
+	AccessKeyHash      string
 	PageToken          string
 	PageID             string
 	PageName           string
@@ -1093,37 +1090,24 @@ func handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Email    string `json:"email"`
-		Password string `json:"password"`
+		Key string `json:"key"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&in); err != nil {
 		writeErr(w, http.StatusBadRequest, "Invalid request.")
 		return
 	}
-	in.Email = strings.TrimSpace(strings.ToLower(in.Email))
-	if cfg.AdminEmail == "" || cfg.AdminPassHash == "" {
-		log.Print("login attempted but admin credentials are not configured")
+	if cfg.AccessKeyHash == "" {
+		log.Print("login attempted but access key is not configured")
 		writeErr(w, http.StatusServiceUnavailable, "Sign-in is not configured yet.")
 		return
 	}
-	emailOK := subtle.ConstantTimeCompare([]byte(in.Email), []byte(strings.ToLower(cfg.AdminEmail))) == 1
-	passOK := bcrypt.CompareHashAndPassword([]byte(cfg.AdminPassHash), []byte(in.Password)) == nil
-	// Second login for the Meta App Review reviewer; main admin is unchanged.
-	if !emailOK || !passOK {
-		if cfg.ReviewerEmail != "" && cfg.ReviewerPassHash != "" {
-			revEmailOK := subtle.ConstantTimeCompare([]byte(in.Email), []byte(strings.ToLower(cfg.ReviewerEmail))) == 1
-			revPassOK := bcrypt.CompareHashAndPassword([]byte(cfg.ReviewerPassHash), []byte(in.Password)) == nil
-			if revEmailOK && revPassOK {
-				createSession(w, in.Email)
-				writeJSON(w, http.StatusOK, map[string]string{"email": in.Email})
-				return
-			}
-		}
-		writeErr(w, http.StatusUnauthorized, "Email or password is incorrect.")
+	// Single access key only; no email/password accounts exist.
+	if bcrypt.CompareHashAndPassword([]byte(cfg.AccessKeyHash), []byte(in.Key)) != nil {
+		writeErr(w, http.StatusUnauthorized, "Access key is incorrect.")
 		return
 	}
-	createSession(w, in.Email)
-	writeJSON(w, http.StatusOK, map[string]string{"email": in.Email})
+	createSession(w, "admin")
+	writeJSON(w, http.StatusOK, map[string]string{"email": "admin"})
 }
 
 func handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -2003,10 +1987,7 @@ func handleAPI(w http.ResponseWriter, r *http.Request) {
 func loadConfig() {
 	cfg = config{
 		Port:               getenv("PORT", "8110"),
-		AdminEmail:         os.Getenv("ADMIN_EMAIL"),
-		AdminPassHash:      os.Getenv("ADMIN_PASSWORD_HASH"),
-		ReviewerEmail:      os.Getenv("REVIEWER_EMAIL"),
-		ReviewerPassHash:   os.Getenv("REVIEWER_PASSWORD_HASH"),
+		AccessKeyHash:      os.Getenv("ACCESS_KEY_HASH"),
 		PageToken:          os.Getenv("FB_PAGE_ACCESS_TOKEN"),
 		PageID:             getenv("FB_PAGE_ID", "114696028361186"),
 		PageName:           getenv("FB_PAGE_NAME", "E-commerce Myanmar"),

@@ -28,9 +28,8 @@ import {
 const PROMPT_MAX = 8000
 
 export function LoginView({ onSuccess }) {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [showPass, setShowPass] = useState(false)
+  const [key, setKey] = useState('')
+  const [showKey, setShowKey] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -39,7 +38,7 @@ export function LoginView({ onSuccess }) {
     setError('')
     setBusy(true)
     try {
-      const data = await api.login(email.trim(), password)
+      const data = await api.login(key)
       setCacheUser(data.email)
       setSessionHint(data.email)
       onSuccess(data.email)
@@ -119,44 +118,31 @@ export function LoginView({ onSuccess }) {
 
           <div className="login-header">
             <h1>Sign in</h1>
-            <p className="muted-sm">Enter your administrator or reviewer credentials to continue.</p>
+            <p className="muted-sm">Enter the access key to continue.</p>
           </div>
 
           <form onSubmit={submit} className="login-form">
             <div className="form-field">
-              <label className="field-label" htmlFor="login-email">Email address</label>
-              <input
-                id="login-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="username"
-                placeholder="name@company.com"
-                autoFocus
-              />
-            </div>
-
-            <div className="form-field">
-              <label className="field-label" htmlFor="login-password">Password</label>
+              <label className="field-label" htmlFor="login-key">Access key</label>
               <div className="input-with-action">
                 <input
-                  id="login-password"
-                  type={showPass ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  id="login-key"
+                  type={showKey ? 'text' : 'password'}
+                  value={key}
+                  onChange={(e) => setKey(e.target.value)}
                   required
-                  autoComplete="current-password"
-                  placeholder="Enter your password"
+                  autoComplete="off"
+                  placeholder="Enter access key"
+                  autoFocus
                 />
                 <button
                   type="button"
                   className="input-inline-btn"
-                  onClick={() => setShowPass((v) => !v)}
-                  aria-label={showPass ? 'Hide password' : 'Show password'}
-                  title={showPass ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowKey((v) => !v)}
+                  aria-label={showKey ? 'Hide key' : 'Show key'}
+                  title={showKey ? 'Hide key' : 'Show key'}
                 >
-                  {showPass ? <IconEyeOff /> : <IconEye />}
+                  {showKey ? <IconEyeOff /> : <IconEye />}
                 </button>
               </div>
             </div>
