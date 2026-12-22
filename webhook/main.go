@@ -1,9 +1,8 @@
 // Dedicated Messenger webhook receiver.
 //
-// Receives Page Messenger events (messages, messaging_postbacks) at
-// /webhook/messenger, logs event metadata, and forwards the raw payload to
-// the local fb_agent bot so auto-replies keep working. Non-Messenger events
-// (for example feed changes) are logged and not forwarded.
+// /webhook/messenger forwards Messenger events to the local fb_agent bot so
+// auto-replies keep working. /zayapi is a standalone Messenger endpoint: it
+// receives and logs events only, with no connection to fb_agent.
 package main
 
 import (
@@ -58,7 +57,10 @@ type webhookPayload struct {
 	} `json:"entry"`
 }
 
-func handle(w http.ResponseWriter, r *http.Request) {
+func handleMessenger(w http.ResponseWriter, r *http.Request) { handle(w, r, true) }
+func handleZayAPI(w http.ResponseWriter, r *http.Request)    { handle(w, r, false) }
+
+func handle(w http.ResponseWriter, r *http.Request, forwardToBot bool) {
 	switch r.Method {
 	case http.MethodGet:
 		q := r.URL.Query()
@@ -96,7 +98,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		} else {
 			logEvent("unparsed payload bytes=" + itoa(len(body)))
 		}
-		if messenger {
+		if messenger && forwardToBot {
 			forward(body, r.Header.Get("X-Hub-Signature-256"))
 		}
 		w.WriteHeader(http.StatusOK)
@@ -143,7 +145,8 @@ func main() {
 		log.Fatal("VERIFY_TOKEN is required")
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/webhook/messenger", handle)
+	mux.HandleFunc("/webhook/messenger", handleMessenger)
+	mux.HandleFunc("/zayapi", handleZayAPI)
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, "ok")
 	})
