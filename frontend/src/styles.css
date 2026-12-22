@@ -2164,3 +2164,10 @@ textarea::placeholder {
   gap: 8px;
 }
 .connect-secret-row .input { flex: 1; min-width: 0; }
+.page-select-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.page-select-row .page-select-item { flex: 1; min-width: 0; }
+.page-disconnect-btn { align-self: center; }

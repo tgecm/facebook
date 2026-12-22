@@ -1504,6 +1504,8 @@ func handleAPI(w http.ResponseWriter, r *http.Request) {
 		requireAuth(handleConnectPages)(w, r)
 	case path == "connect/select":
 		requireAuth(handleConnectSelect)(w, r)
+	case len(parts) == 2 && parts[0] == "pages" && validID(parts[1]):
+		requireAuth(func(w http.ResponseWriter, r *http.Request) { handleDisconnectPage(w, r, parts[1]) })(w, r)
 	case len(parts) == 3 && parts[0] == "pages" && validID(parts[1]) && parts[2] == "webhook":
 		requireAuth(func(w http.ResponseWriter, r *http.Request) { handleWebhookStatus(w, r, parts[1]) })(w, r)
 	case len(parts) == 4 && parts[0] == "pages" && validID(parts[1]) && parts[2] == "webhook" && parts[3] == "subscribe":

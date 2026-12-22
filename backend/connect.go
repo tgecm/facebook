@@ -329,3 +329,24 @@ func handleConnectSelect(w http.ResponseWriter, r *http.Request) {
 		"page": map[string]any{"id": v.Page.ID, "name": v.Page.Name},
 	})
 }
+
+// handleDisconnectPage removes a connected Page and its stored token
+// from the console. It does not change anything on Meta's side.
+func handleDisconnectPage(w http.ResponseWriter, r *http.Request, pageID string) {
+	if r.Method != http.MethodDelete {
+		writeErr(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		return
+	}
+	res, err := db.Exec(`DELETE FROM pages WHERE page_id = ?`, pageID)
+	if err != nil {
+		log.Printf("disconnect page failed: %v", err)
+		writeErr(w, http.StatusInternalServerError, "Could not disconnect the Page.")
+		return
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		writeErr(w, http.StatusNotFound, "That Page is not connected.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"disconnected": pageID})
+}

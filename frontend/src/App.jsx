@@ -160,23 +160,40 @@ export default function App() {
 
             <div className="page-select-list">
               {pages.map((p) => (
-                <button
-                  type="button"
-                  key={p.id}
-                  className="page-select-item"
-                  onClick={() => setActivePageId(p.id)}
-                >
-                  {p.picture_url ? (
-                    <img className="avatar-md" src={p.picture_url} alt="" />
-                  ) : (
-                    <span className="avatar-md avatar-fallback">{getInitials(p.name)}</span>
-                  )}
-                  <span className="grow min-w-0">
-                    <span className="strong-text">{p.name}</span>
-                    <span className="muted-xs mono-text">Page ID {p.id}</span>
-                  </span>
-                  <span className="muted-sm">Open chat</span>
-                </button>
+                <div key={p.id} className="page-select-row">
+                  <button
+                    type="button"
+                    className="page-select-item grow"
+                    onClick={() => setActivePageId(p.id)}
+                  >
+                    {p.picture_url ? (
+                      <img className="avatar-md" src={p.picture_url} alt="" />
+                    ) : (
+                      <span className="avatar-md avatar-fallback">{getInitials(p.name)}</span>
+                    )}
+                    <span className="grow min-w-0">
+                      <span className="strong-text">{p.name}</span>
+                      <span className="muted-xs mono-text">Page ID {p.id}</span>
+                    </span>
+                    <span className="muted-sm">Open chat</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm page-disconnect-btn"
+                    onClick={async () => {
+                      if (!window.confirm(`Disconnect ${p.name} from this console? Its stored token will be removed. You can connect it again anytime.`)) return
+                      try {
+                        await api.disconnectPage(p.id)
+                        toast(`${p.name} disconnected.`)
+                        await pagesQuery.refetch()
+                      } catch (err) {
+                        toast(err.message, 'error')
+                      }
+                    }}
+                  >
+                    Disconnect
+                  </button>
+                </div>
               ))}
             </div>
           </div>
