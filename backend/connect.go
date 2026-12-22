@@ -70,6 +70,20 @@ func handleConnectSecret(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "That does not look like an app secret.")
 		return
 	}
+	// Verify the secret against Meta before saving, so a wrong paste
+	// (another app's secret, the app ID) fails here with a clear error
+	// instead of breaking the connect flow later.
+	q := url.Values{
+		"grant_type":    {"client_credentials"},
+		"client_id":     {cfg.AppID},
+		"client_secret": {secret},
+	}
+	status, data, err := graphGetRaw("/oauth/access_token?" + q.Encode())
+	if err != nil || status != http.StatusOK {
+		log.Printf("app secret check failed: status %d err %v graph %s", status, err, graphErrorText(data))
+		writeErr(w, http.StatusBadRequest, "Meta rejected that app secret. Copy it again from the SarPyan app Basic settings.")
+		return
+	}
 	enc, err := encryptToken(secret)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "Could not save the secret.")
@@ -305,7 +319,7 @@ func handleConnectSelect(w http.ResponseWriter, r *http.Request) {
 	v, err := validateTokenLive(chosen.Token)
 	if err != nil || !v.CanSave {
 		log.Printf("connect validate failed: %v", err)
-		writeErr(w, http.StatusBadGateway, "Meta did not accept that Page token. Try Connect Page again.")
+		writeErr(w, http.StatusBadRequest, "Meta did not accept that Page token. Try Connect Page again.")
 		return
 	}
 	if err := upsertPage(v, chosen.Token); err != nil {
@@ -349,4 +363,47 @@ func handleDisconnectPage(w http.ResponseWriter, r *http.Request, pageID string)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"disconnected": pageID})
+}
+
+// handleConnectToken connects a Page from a pasted Page access token:
+// validate it live, store it encrypted, subscribe the webhook.
+func handleConnectToken(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "Method not allowed.")
+		return
+	}
+	var body struct {
+		Token string `json:"token"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "Invalid request.")
+		return
+	}
+	token := strings.TrimSpace(body.Token)
+	if len(token) < 20 {
+		writeErr(w, http.StatusBadRequest, "Paste the full Page access token.")
+		return
+	}
+	v, err := validateTokenLive(token)
+	if err != nil {
+		log.Printf("paste token validate failed: %v", err)
+		writeErr(w, http.StatusBadRequest, "Meta did not accept that token. Generate a fresh Page access token and paste it again.")
+		return
+	}
+	if !v.CanSave {
+		writeErr(w, http.StatusBadRequest, "That token is missing pages_messaging. Generate it with Messenger permissions.")
+		return
+	}
+	if err := upsertPage(v, token); err != nil {
+		log.Printf("paste token save page failed: %v", err)
+		writeErr(w, http.StatusInternalServerError, "Could not save the Page.")
+		return
+	}
+	form := url.Values{"subscribed_fields": {strings.Join(webhookFields, ",")}}
+	if status, data, err := graphRequestToken(token, http.MethodPost, "/"+v.Page.ID+"/subscribed_apps", form); err != nil || status != http.StatusOK {
+		log.Printf("paste token webhook subscribe failed: status %d err %v graph %s", status, err, graphErrorText(data))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"page": map[string]any{"id": v.Page.ID, "name": v.Page.Name},
+	})
 }

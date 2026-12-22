@@ -1492,6 +1492,8 @@ func handleAPI(w http.ResponseWriter, r *http.Request) {
 		requireAuth(handleMe)(w, r)
 	case path == "pages":
 		requireAuth(handlePagesList)(w, r)
+	case path == "connect/token":
+		requireAuth(handleConnectToken)(w, r)
 	case path == "connect/status":
 		requireAuth(handleConnectStatus)(w, r)
 	case path == "connect/secret":

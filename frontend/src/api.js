@@ -29,6 +29,10 @@ export const api = {
   me: () => req('/api/me'),
   pages: () => req('/api/pages'),
   disconnectPage: (pageId) => req(`/api/pages/${pageId}`, { method: 'DELETE' }),
+  connectToken: (token) => req('/api/connect/token', {
+    method: 'POST',
+    body: JSON.stringify({ token })
+  }),
   connectStatus: () => req('/api/connect/status'),
   connectSecret: (secret) => req('/api/connect/secret', {
     method: 'POST',

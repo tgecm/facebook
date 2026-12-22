@@ -535,7 +535,9 @@ export function WebhookBar({ pageId, toast }) {
 
 
 export function ConnectPanel({ onConnected, toast }) {
+  const [token, setToken] = useState('')
   const [secretSet, setSecretSet] = useState(null)
+  const [showSecretForm, setShowSecretForm] = useState(false)
   const [secret, setSecret] = useState('')
   const [pickPages, setPickPages] = useState([])
   const [error, setError] = useState('')
@@ -559,6 +561,22 @@ export function ConnectPanel({ onConnected, toast }) {
     }
   }, [])
 
+  async function connectWithToken(e) {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const d = await api.connectToken(token.trim())
+      setToken('')
+      toast(`${d.page.name} connected.`)
+      onConnected(d.page)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function saveSecret(e) {
     e.preventDefault()
     setBusy(true)
@@ -567,6 +585,7 @@ export function ConnectPanel({ onConnected, toast }) {
       await api.connectSecret(secret.trim())
       setSecret('')
       setSecretSet(true)
+      setShowSecretForm(false)
       toast('App secret saved. Now connect your Page.')
     } catch (err) {
       setError(err.message)
@@ -620,35 +639,37 @@ export function ConnectPanel({ onConnected, toast }) {
             ))}
           </div>
         </>
-      ) : secretSet === false ? (
-        <form onSubmit={saveSecret} className="connect-secret-form">
-          <p className="muted-sm">
-            One-time setup: paste the app secret from your Meta app settings.
-            It is stored encrypted on the server and never shown again.
-          </p>
-          <div className="connect-secret-row">
-            <input
-              type="password"
-              className="input"
-              placeholder="App secret"
-              value={secret}
-              onChange={(e) => setSecret(e.target.value)}
-              autoComplete="off"
-            />
-            <button type="submit" className="btn btn-primary" disabled={busy || !secret.trim()}>
-              Save
-            </button>
-          </div>
-        </form>
       ) : (
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={secretSet === null}
-          onClick={() => { window.location.href = '/api/connect/start' }}
-        >
-          Connect Page
-        </button>
+        <>
+          <form onSubmit={connectWithToken} className="connect-secret-form">
+            <p className="muted-sm">
+              Paste a Page access token to connect a Page. Generate it in
+              Messenger API Settings or Business Settings (System User).
+            </p>
+            <div className="connect-secret-row">
+              <input
+                type="password"
+                className="input"
+                placeholder="Page access token"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                autoComplete="off"
+              />
+              <button type="submit" className="btn btn-primary" disabled={busy || !token.trim()}>
+                Connect Page
+              </button>
+            </div>
+          </form>
+          {secretSet === true && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => { window.location.href = '/api/connect/start' }}
+            >
+              Or connect with Facebook Login
+            </button>
+          )}
+        </>
       )}
     </div>
   )
