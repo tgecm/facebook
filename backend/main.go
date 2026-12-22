@@ -775,19 +775,16 @@ func buildValidation(page pageInfo, granted map[string]bool) pageValidation {
 
 // ---- token validation ----
 
+// Only the permissions the simple chat console uses: Messenger plus its
+// two dependencies. Nothing else is checked when a Page connects.
 var requiredPermissions = []string{
-	"pages_show_list",
-	"pages_read_engagement",
-	"pages_manage_posts",
 	"pages_messaging",
 	"pages_manage_metadata",
-	"business_management",
+	"pages_show_list",
 	"public_profile",
 }
 
 var criticalPermissions = []string{
-	"pages_read_engagement",
-	"pages_manage_posts",
 	"pages_messaging",
 }
 
