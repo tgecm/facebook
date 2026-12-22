@@ -12,20 +12,17 @@ import {
   IconCheck,
   IconEye,
   IconEyeOff,
-  IconFeed,
   IconLock,
   IconRefresh,
   IconSearch,
-  IconSend,
-  IconShield
+  IconSend
 } from '../icons.jsx'
-import {
-  getInitials,
-  PermissionMatrix,
-  REQUIRED_PERMISSIONS
-} from './PagesAndPosts.jsx'
 
-const PROMPT_MAX = 8000
+export function getInitials(name) {
+  const parts = String(name || '?').trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return '?'
+  return parts.slice(0, 2).map((p) => p[0].toUpperCase()).join('')
+}
 
 export function LoginView({ onSuccess }) {
   const [key, setKey] = useState('')
@@ -62,46 +59,22 @@ export function LoginView({ onSuccess }) {
             </div>
             <div>
               <div className="login-aside-name">Agent Console</div>
-              <div className="login-aside-tag">Agent API v27.0</div>
+              <div className="login-aside-tag">Messenger support chat</div>
             </div>
           </div>
 
           <div className="login-aside-copy">
-            <h2>Direct, transparent control over your Agent Page.</h2>
+            <h2>Customer support chat for your Page.</h2>
             <p>
-              Inspect live Graph API permissions, review published posts and engagement,
-              and respond to Messenger threads from one focused workspace.
+              Read Messenger conversations and reply to customers from one
+              simple workspace.
             </p>
           </div>
-
-          <ul className="login-feature-list">
-            <li>
-              <span className="feature-icon"><IconFeed /></span>
-              <div>
-                <div className="feature-title">Explicit Post Publishing</div>
-                <div className="feature-desc">Preview and confirm every post before it goes live.</div>
-              </div>
-            </li>
-            <li>
-              <span className="feature-icon"><IconChat /></span>
-              <div>
-                <div className="feature-title">Unified Messenger Inbox</div>
-                <div className="feature-desc">Read threads and reply directly with instant sync.</div>
-              </div>
-            </li>
-            <li>
-              <span className="feature-icon"><IconShield /></span>
-              <div>
-                <div className="feature-title">Encrypted Token Vault</div>
-                <div className="feature-desc">AES-256-GCM server-side storage with live scope checks.</div>
-              </div>
-            </li>
-          </ul>
         </div>
 
         <div className="login-aside-foot">
           <IconLock />
-          <span>Server-side Graph API proxy · Zero tokens in browser storage</span>
+          <span>Key-only sign-in · Page tokens stay on the server</span>
         </div>
       </div>
 
@@ -499,303 +472,55 @@ export function MessengerView({ pages, activePageId, onSelectPage, initialConvId
   )
 }
 
-export function PermissionsView({ pagesQuery, onGoToPages, toast }) {
-  const [busyId, setBusyId] = useState(null)
-  const [pageErrors, setPageErrors] = useState({})
-  const pages = pagesQuery.data?.pages || []
+// WebhookBar shows whether this app is subscribed to the Page's Messenger
+// webhooks (pages_manage_metadata) and lets the admin subscribe.
+export function WebhookBar({ pageId, toast }) {
+  const [state, setState] = useState(null)
+  const [busy, setBusy] = useState(false)
 
-  async function recheck(page) {
-    setBusyId(page.id)
-    setPageErrors((prev) => ({ ...prev, [page.id]: '' }))
+  const load = useCallback(async () => {
+    if (!pageId) return
     try {
-      const data = await api.recheckPermissions(page.id)
-      const nowIso = new Date().toISOString()
-      mutateCache('pages', (prev) => {
-        const list = (prev && prev.pages) || []
-        return {
-          pages: list.map((p) => {
-            if (p.id !== page.id) return p
-            return {
-              ...p,
-              name: data.page?.name || p.name,
-              category: data.page?.category || p.category,
-              followers: data.page?.followers ?? p.followers,
-              picture_url: data.page?.picture_url || p.picture_url,
-              permissions: data.permissions || p.permissions,
-              last_checked_at: nowIso
-            }
-          })
-        }
-      })
-      toast(`Permissions verified for ${page.name}`, 'ok')
-    } catch (err) {
-      setPageErrors((prev) => ({ ...prev, [page.id]: err.message }))
-      toast(err.message, 'error')
-    } finally {
-      setBusyId(null)
+      setState(await api.webhookStatus(pageId))
+    } catch {
+      setState({ subscribed: false, fields: [], unknown: true })
     }
-  }
+  }, [pageId])
 
-  return (
-    <div className="view-container">
-      <div className="view-header">
-        <div>
-          <h1>Permissions & Token Health</h1>
-          <p className="view-subtitle">
-            Stored Agent API scopes load instantly from SQLite. Run a live re-check any time.
-          </p>
-        </div>
-      </div>
+  useEffect(() => { load() }, [load])
 
-      {pagesQuery.error && <div className="alert alert-error">{pagesQuery.error}</div>}
-
-      {pagesQuery.isLoading && (
-        <div className="surface-card">
-          <div className="skel skel-line w-40" />
-          <div className="skel skel-line w-85" />
-          <div className="skel skel-line w-85" />
-        </div>
-      )}
-
-      {!pagesQuery.isLoading && pages.length === 0 && (
-        <div className="empty-state">
-          <div className="empty-icon"><IconShield /></div>
-          <h3>No Pages connected</h3>
-          <p className="muted-sm">Connect an Agent Page to inspect its granted permissions.</p>
-          <button type="button" className="btn btn-primary" onClick={onGoToPages}>Go to Pages</button>
-        </div>
-      )}
-
-      {pages.map((p) => {
-        const perms = p.permissions || []
-        const grantedCount = perms.filter((item) => item.granted).length
-        const pct = Math.round((grantedCount / REQUIRED_PERMISSIONS.length) * 100)
-        return (
-          <div className="surface-card perm-card" key={p.id}>
-            <div className="perm-card-head">
-              <div className="page-identity">
-                {p.picture_url ? (
-                  <img className="avatar-md" src={p.picture_url} alt="" />
-                ) : (
-                  <div className="avatar-md avatar-fallback">{getInitials(p.name)}</div>
-                )}
-                <div>
-                  <div className="page-title">{p.name}</div>
-                  <div className="meta-line">
-                    <span className="mono-text">ID {p.id}</span>
-                    {p.token_last4 && <span className="mono-text">Token ...{p.token_last4}</span>}
-                    {p.last_checked_at && <span>Checked {formatDate(p.last_checked_at)}</span>}
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={busyId === p.id}
-                onClick={() => recheck(p)}
-              >
-                <IconRefresh className={busyId === p.id ? 'spin' : ''} />
-                <span>{busyId === p.id ? 'Checking Meta...' : 'Re-check live'}</span>
-              </button>
-            </div>
-
-            <div className="progress-row">
-              <div className="progress-track">
-                <div
-                  className={`progress-fill ${pct === 100 ? 'is-full' : ''}`}
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-              <span className="muted-xs tabular">
-                <IconShield style={{ verticalAlign: '-3px', marginRight: 4 }} />
-                {grantedCount} of {REQUIRED_PERMISSIONS.length} granted
-              </span>
-            </div>
-
-            {pageErrors[p.id] && <div className="alert alert-error">{pageErrors[p.id]}</div>}
-
-            <PermissionMatrix permissions={perms} />
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
-export function PromptsView({ toast }) {
-  const fetcher = useCallback(() => api.getPrompts(), [])
-  const promptsQuery = useCachedQuery('prompts', fetcher, {
-    staleTime: 5 * 60 * 1000,
-    maxAge: 24 * 3600 * 1000
-  })
-
-  const [fbPrompt, setFbPrompt] = useState('')
-  const [msPrompt, setMsPrompt] = useState('')
-  const [dirty, setDirty] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (promptsQuery.data && !dirty) {
-      setFbPrompt(promptsQuery.data.facebook_prompt || '')
-      setMsPrompt(promptsQuery.data.messenger_prompt || '')
-    }
-  }, [promptsQuery.data, dirty])
-
-  const save = useCallback(async () => {
-    if (saving) return
-    setError('')
-    setSaving(true)
+  async function subscribe() {
+    setBusy(true)
     try {
-      const saved = await api.savePrompts(fbPrompt, msPrompt)
-      mutateCache('prompts', {
-        facebook_prompt: saved.facebook_prompt ?? fbPrompt,
-        messenger_prompt: saved.messenger_prompt ?? msPrompt
-      })
-      setDirty(false)
-      toast('AI prompts saved', 'ok')
+      const data = await api.subscribeWebhook(pageId)
+      setState(data)
+      toast('Webhook subscribed for this Page')
     } catch (err) {
-      setError(err.message)
-      toast(err.message, 'error')
+      toast(err.message || 'Subscribe failed', 'error')
     } finally {
-      setSaving(false)
-    }
-  }, [fbPrompt, msPrompt, saving, toast])
-
-  useEffect(() => {
-    function onKeyDown(e) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault()
-        if (dirty && !saving) save()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [dirty, saving, save])
-
-  function insertPlaceholder(target, token) {
-    setDirty(true)
-    if (target === 'fb') {
-      setFbPrompt((prev) => (prev + (prev && !prev.endsWith(' ') ? ' ' : '') + token).slice(0, PROMPT_MAX))
-    } else {
-      setMsPrompt((prev) => (prev + (prev && !prev.endsWith(' ') ? ' ' : '') + token).slice(0, PROMPT_MAX))
+      setBusy(false)
     }
   }
 
-  function resetDraft() {
-    setFbPrompt(promptsQuery.data?.facebook_prompt || '')
-    setMsPrompt(promptsQuery.data?.messenger_prompt || '')
-    setDirty(false)
-    setError('')
-  }
-
+  if (!pageId || !state) return null
+  const fields = state.fields || []
   return (
-    <div className="view-container">
-      <div className="view-header">
-        <div>
-          <h1>AI Prompts</h1>
-          <p className="view-subtitle">Configure system instructions for Agent Page and Messenger AI agents.</p>
-        </div>
-        <div className="header-actions">
-          {dirty && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={resetDraft} disabled={saving}>
-              Discard
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={saving || (!dirty && !promptsQuery.isLoading)}
-            onClick={save}
-          >
-            <IconCheck />
-            <span>{saving ? 'Saving...' : dirty ? 'Save changes' : 'Saved'}</span>
-          </button>
-        </div>
-      </div>
-
-      {promptsQuery.error && <div className="alert alert-error">{promptsQuery.error}</div>}
-      {error && <div className="alert alert-error">{error}</div>}
-
-      {promptsQuery.isLoading ? (
-        <div className="prompts-grid">
-          {[1, 2].map((n) => (
-            <div className="surface-card" key={n}>
-              <div className="skel skel-line w-40" />
-              <div className="skel skel-block" />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="prompts-grid">
-          <div className="surface-card prompt-card">
-            <div className="prompt-card-head">
-              <div>
-                <h3>Agent Prompt</h3>
-                <p className="muted-xs">Applied to Agent Page AI workflows.</p>
-              </div>
-              <span className={`char-badge tabular ${fbPrompt.length > 7200 ? 'warn' : ''}`}>
-                {fbPrompt.length} / {PROMPT_MAX}
-              </span>
-            </div>
-
-            <div className="token-chips">
-              <span className="muted-xs">Variables:</span>
-              <button type="button" className="chip-btn" onClick={() => insertPlaceholder('fb', '{{page_name}}')}>
-                {'{{page_name}}'}
-              </button>
-              <button type="button" className="chip-btn" onClick={() => insertPlaceholder('fb', '{{shop_name}}')}>
-                {'{{shop_name}}'}
-              </button>
-            </div>
-
-            <textarea
-              className="prompt-editor"
-              rows={13}
-              value={fbPrompt}
-              onChange={(e) => { setFbPrompt(e.target.value); setDirty(true) }}
-              maxLength={PROMPT_MAX}
-              placeholder="Write instructions for the Agent Page AI agent..."
-            />
-          </div>
-
-          <div className="surface-card prompt-card">
-            <div className="prompt-card-head">
-              <div>
-                <h3>Messenger Agent Prompt</h3>
-                <p className="muted-xs">Prepended before incoming customer messages.</p>
-              </div>
-              <span className={`char-badge tabular ${msPrompt.length > 7200 ? 'warn' : ''}`}>
-                {msPrompt.length} / {PROMPT_MAX}
-              </span>
-            </div>
-
-            <div className="token-chips">
-              <span className="muted-xs">Variables:</span>
-              <button type="button" className="chip-btn" onClick={() => insertPlaceholder('ms', '{{page_name}}')}>
-                {'{{page_name}}'}
-              </button>
-              <button type="button" className="chip-btn" onClick={() => insertPlaceholder('ms', '{{shop_name}}')}>
-                {'{{shop_name}}'}
-              </button>
-            </div>
-
-            <textarea
-              className="prompt-editor"
-              rows={13}
-              value={msPrompt}
-              onChange={(e) => { setMsPrompt(e.target.value); setDirty(true) }}
-              maxLength={PROMPT_MAX}
-              placeholder="Write instructions for Messenger AI replies..."
-            />
-          </div>
-        </div>
-      )}
-
-      <div className="prompt-footer-note muted-xs">
-        Tip: Press <kbd>Ctrl</kbd>+<kbd>S</kbd> or <kbd>Cmd</kbd>+<kbd>S</kbd> any time to save changes.
-      </div>
+    <div className="webhook-bar">
+      <span className={state.subscribed ? 'webhook-dot on' : 'webhook-dot'} />
+      <span className="grow">
+        {state.subscribed
+          ? `Messenger webhook subscribed (${fields.join(', ')})`
+          : 'Messenger webhook not subscribed for this Page'}
+      </span>
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        onClick={subscribe}
+        disabled={busy}
+      >
+        {busy ? 'Subscribing...' : state.subscribed ? 'Re-subscribe' : 'Subscribe'}
+      </button>
+      {state.subscribed && <IconCheck className="webhook-check" />}
     </div>
   )
 }

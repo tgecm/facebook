@@ -1,7 +1,9 @@
 // Agent Console backend.
 //
-// Standalone admin dashboard for Agent Pages (E-commerce Myanmar first).
-// Serves the React frontend and proxies Graph API calls server-side only.
+// Simple Messenger chat console for our own Page (E-commerce Myanmar):
+// key-only sign-in, Page selection, conversations, replies, and webhook
+// subscription status. Serves the React frontend and proxies Graph API
+// calls server-side only.
 // Page access tokens are stored encrypted (AES-256-GCM) in SQLite; they
 // are never sent to the browser, never logged, and never in git.
 package main
@@ -10,9 +12,7 @@ import (
 	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
-	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
 	"crypto/subtle"
 	"database/sql"
 	"encoding/base64"
@@ -41,17 +41,16 @@ import (
 const graphBase = "https://graph.facebook.com/v27.0"
 
 type config struct {
-	Port               string
-	AccessKeyHash      string
-	PageToken          string
-	PageID             string
-	PageName           string
-	AppID              string
-	AppSecret          string
-	WebhookVerifyToken string
-	DBPath             string
-	TokenEncKey        []byte
-	StaticDir          string
+	Port          string
+	AccessKeyHash string
+	PageToken     string
+	PageID        string
+	PageName      string
+	AppID         string
+	AppSecret     string
+	DBPath        string
+	TokenEncKey   []byte
+	StaticDir     string
 }
 
 var cfg config
@@ -441,17 +440,6 @@ func listStoredPages() ([]storedPage, error) {
 	return pages, rows.Err()
 }
 
-func deleteStoredPage(pageID string) error {
-	if _, err := db.Exec(`DELETE FROM messages WHERE page_id = ?`, pageID); err != nil {
-		return err
-	}
-	if _, err := db.Exec(`DELETE FROM conversations WHERE page_id = ?`, pageID); err != nil {
-		return err
-	}
-	_, err := db.Exec(`DELETE FROM pages WHERE page_id = ?`, pageID)
-	return err
-}
-
 // getPageToken decrypts the stored token for a page, falling back to the
 // env token only when the requested page is the configured default page
 // and no DB row exists for it.
@@ -470,22 +458,6 @@ func getPageToken(pageID string) (string, error) {
 		return cfg.PageToken, nil
 	}
 	return "", fmt.Errorf("no token for page")
-}
-
-// ---- settings ----
-
-func getSetting(key string) (string, bool) {
-	var v string
-	err := db.QueryRow(`SELECT value FROM settings WHERE key = ?`, key).Scan(&v)
-	if err != nil {
-		return "", false
-	}
-	return v, true
-}
-
-func setSetting(key, value string) error {
-	_, err := db.Exec(`INSERT INTO settings(key, value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, value)
-	return err
 }
 
 // ---- conversations / messages storage ----
@@ -607,19 +579,6 @@ func graphRequestToken(token, method, path string, form url.Values) (int, []byte
 	return resp.StatusCode, data, nil
 }
 
-// graphError extracts only the error code (never the message/token) for logging.
-func graphErrorCode(data []byte) string {
-	var e struct {
-		Error struct {
-			Code int `json:"code"`
-		} `json:"error"`
-	}
-	if json.Unmarshal(data, &e) == nil && e.Error.Code != 0 {
-		return strconv.Itoa(e.Error.Code)
-	}
-	return "unknown"
-}
-
 // graphGet performs a Graph GET with no Authorization header (used for
 // /debug_token, whose access token travels as a query parameter).
 func graphGet(path string) (int, []byte, error) {
@@ -640,10 +599,10 @@ func graphGet(path string) (int, []byte, error) {
 }
 
 type graphAPIError struct {
-	Code     int    `json:"code"`
-	Subcode  int    `json:"error_subcode"`
-	Message  string `json:"message"`
-	Type     string `json:"type"`
+	Code    int    `json:"code"`
+	Subcode int    `json:"error_subcode"`
+	Message string `json:"message"`
+	Type    string `json:"type"`
 }
 
 // graphErrorText renders a Graph error for logs and for specific client
@@ -1055,21 +1014,6 @@ func validateTokenLive(token string) (pageValidation, error) {
 	return out, fmt.Errorf("graph request failed")
 }
 
-func decodeTokenBody(w http.ResponseWriter, r *http.Request) (string, bool) {
-	var in struct {
-		Token string `json:"token"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&in); err != nil {
-		writeErr(w, http.StatusBadRequest, "Invalid request.")
-		return "", false
-	}
-	if !validTokenFormat(in.Token) {
-		writeErr(w, http.StatusBadRequest, "Invalid Page token format.")
-		return "", false
-	}
-	return in.Token, true
-}
-
 // ---- API handlers ----
 
 func handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -1154,454 +1098,6 @@ func handlePagesList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"pages": pages})
-}
-
-func handleValidatePage(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeErr(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
-	}
-	token, ok := decodeTokenBody(w, r)
-	if !ok {
-		return
-	}
-	v, err := validateTokenLive(token)
-	if err != nil {
-		if err == errInvalidToken {
-			writeErr(w, http.StatusBadRequest, "This Page token is invalid or expired.")
-			return
-		}
-		if err == errNotPageToken {
-			writeErr(w, http.StatusBadRequest, "This is a System User token, not a Page token — generate a Page token for E-commerce Myanmar in Graph API Explorer (Meta App: SarPyan, User or Page: E-commerce Myanmar) and paste that instead.")
-			return
-		}
-		writeErr(w, http.StatusBadGateway, "Could not validate the Page token. Try again later.")
-		return
-	}
-	writeJSON(w, http.StatusOK, v)
-}
-
-func handleAddPage(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeErr(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
-	}
-	token, ok := decodeTokenBody(w, r)
-	if !ok {
-		return
-	}
-	v, err := validateTokenLive(token)
-	if err != nil {
-		if err == errInvalidToken {
-			writeErr(w, http.StatusBadRequest, "This Page token is invalid or expired.")
-			return
-		}
-		if err == errNotPageToken {
-			writeErr(w, http.StatusBadRequest, "This is a System User token, not a Page token — generate a Page token for E-commerce Myanmar in Graph API Explorer (Meta App: SarPyan, User or Page: E-commerce Myanmar) and paste that instead.")
-			return
-		}
-		writeErr(w, http.StatusBadGateway, "Could not validate the Page token. Try again later.")
-		return
-	}
-	// If the submitted token was a user/System User token, save the
-	// Page token obtained for it via /me/accounts, not the submitted one.
-	if v.EffectiveToken != "" {
-		token = v.EffectiveToken
-	}
-	if !v.CanSave {
-		missing := []string{}
-		for _, name := range criticalPermissions {
-			found := false
-			for _, m := range v.Missing {
-				if m == name {
-					found = true
-					break
-				}
-			}
-			if found {
-				missing = append(missing, name)
-			}
-		}
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Missing required permissions.", "missing": missing})
-		return
-	}
-	if err := upsertPage(v, token); err != nil {
-		log.Printf("save page failed: %v", err)
-		writeErr(w, http.StatusBadGateway, "Could not save the Page. Try again later.")
-		return
-	}
-	last4 := ""
-	if len(token) >= 4 {
-		last4 = token[len(token)-4:]
-	}
-	writeJSON(w, http.StatusCreated, storedPage{
-		ID: v.Page.ID, Name: v.Page.Name, Category: v.Page.Category,
-		Followers: v.Page.Followers, Picture: v.Page.Picture,
-		TokenLast4: last4, Permissions: v.Permissions, LastChecked: utcNow(),
-	})
-}
-
-func handleDeletePage(w http.ResponseWriter, r *http.Request, pageID string) {
-	if r.Method != http.MethodDelete {
-		writeErr(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
-	}
-	if err := deleteStoredPage(pageID); err != nil {
-		log.Printf("delete page %s failed: %v", pageID, err)
-		writeErr(w, http.StatusBadGateway, "Could not delete the Page. Try again later.")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-}
-
-// recheckPagePermissions decrypts the stored token, re-validates it live,
-// and refreshes the stored permissions. Shared by GET and recheck POST.
-func recheckPagePermissions(w http.ResponseWriter, pageID string) {
-	token, err := getPageToken(pageID)
-	if err != nil {
-		writeErr(w, http.StatusNotFound, "Unknown Page.")
-		return
-	}
-	v, err := validateTokenLive(token)
-	if err != nil {
-		if err == errInvalidToken {
-			writeErr(w, http.StatusBadRequest, "This Page token is invalid or expired.")
-			return
-		}
-		writeErr(w, http.StatusBadGateway, "Could not check permissions. Try again later.")
-		return
-	}
-	if err := upsertPage(v, token); err != nil {
-		log.Printf("refresh page %s permissions failed: %v", pageID, err)
-	}
-	writeJSON(w, http.StatusOK, v)
-}
-
-func handlePagePermissions(w http.ResponseWriter, r *http.Request, pageID string) {
-	if r.Method != http.MethodGet {
-		writeErr(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
-	}
-	recheckPagePermissions(w, pageID)
-}
-
-func handlePagePermissionsRecheck(w http.ResponseWriter, r *http.Request, pageID string) {
-	if r.Method != http.MethodPost {
-		writeErr(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
-	}
-	recheckPagePermissions(w, pageID)
-}
-
-// ---- AI prompts (settings) ----
-
-func handlePrompts(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodGet:
-		fb, _ := getSetting("facebook_prompt")
-		ms, _ := getSetting("messenger_prompt")
-		writeJSON(w, http.StatusOK, map[string]string{"facebook_prompt": fb, "messenger_prompt": ms})
-	case http.MethodPut:
-		var in struct {
-			FacebookPrompt  string `json:"facebook_prompt"`
-			MessengerPrompt string `json:"messenger_prompt"`
-		}
-		if err := json.NewDecoder(io.LimitReader(r.Body, 16384)).Decode(&in); err != nil {
-			writeErr(w, http.StatusBadRequest, "Invalid request.")
-			return
-		}
-		if len(in.FacebookPrompt) > 8000 || len(in.MessengerPrompt) > 8000 {
-			writeErr(w, http.StatusBadRequest, "Each prompt must be at most 8000 characters.")
-			return
-		}
-		if err := setSetting("facebook_prompt", in.FacebookPrompt); err != nil {
-			log.Printf("save facebook_prompt failed: %v", err)
-			writeErr(w, http.StatusBadGateway, "Could not save prompts. Try again later.")
-			return
-		}
-		if err := setSetting("messenger_prompt", in.MessengerPrompt); err != nil {
-			log.Printf("save messenger_prompt failed: %v", err)
-			writeErr(w, http.StatusBadGateway, "Could not save prompts. Try again later.")
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{
-			"facebook_prompt": in.FacebookPrompt, "messenger_prompt": in.MessengerPrompt,
-			"facebook_prompt_length": len(in.FacebookPrompt), "messenger_prompt_length": len(in.MessengerPrompt),
-		})
-	default:
-		writeErr(w, http.StatusMethodNotAllowed, "Method not allowed.")
-	}
-}
-
-// ---- posts (existing behaviour, token now from storage) ----
-
-type postInfo struct {
-	ID        string `json:"id"`
-	Message   string `json:"message"`
-	Created   string `json:"created_time"`
-	Permalink string `json:"permalink_url"`
-	Picture   string `json:"picture_url"`
-	Likes     int    `json:"likes"`
-	Comments  int    `json:"comments"`
-	Shares    int    `json:"shares"`
-	Reactions int    `json:"reactions"`
-}
-
-func parsePost(raw json.RawMessage) postInfo {
-	var g struct {
-		ID        string `json:"id"`
-		Message   string `json:"message"`
-		Created   string `json:"created_time"`
-		Permalink string `json:"permalink_url"`
-		Picture   string `json:"full_picture"`
-		Likes     struct {
-			Summary struct {
-				Total int `json:"total_count"`
-			} `json:"summary"`
-		} `json:"likes"`
-		Comments struct {
-			Summary struct {
-				Total int `json:"total_count"`
-			} `json:"summary"`
-		} `json:"comments"`
-		Shares struct {
-			Count int `json:"count"`
-		} `json:"shares"`
-		Reactions struct {
-			Summary struct {
-				Total int `json:"total_count"`
-			} `json:"summary"`
-		} `json:"reactions"`
-	}
-	_ = json.Unmarshal(raw, &g)
-	return postInfo{
-		ID: g.ID, Message: g.Message, Created: g.Created, Permalink: g.Permalink,
-		Picture: g.Picture, Likes: g.Likes.Summary.Total, Comments: g.Comments.Summary.Total,
-		Shares: g.Shares.Count, Reactions: g.Reactions.Summary.Total,
-	}
-}
-
-// postSafeFields are the /posts fields that work with the token as it
-// stands today (Standard Access pages_read_engagement). Verified live
-// 2026-12-04: id/message/created_time/permalink_url/full_picture/shares
-// return 200, while likes/comments/reactions sub-edges return 400 code 10:
-// likes needs pages_read_engagement at Advanced Access, and
-// comments/reactions need pages_read_user_content, which this token does
-// not have (it was removed from the App Review submission). Requesting
-// those edges in the main list call used to fail the whole list, so
-// engagement is now fetched best-effort separately (see handlePosts).
-const postSafeFields = "id,message,created_time,permalink_url,full_picture,shares"
-const postEngagementFields = "id,likes.summary(true),comments.summary(true),reactions.summary(true)"
-
-func handlePosts(w http.ResponseWriter, r *http.Request, pageID string) {
-	token, err := getPageToken(pageID)
-	if err != nil {
-		writeErr(w, http.StatusServiceUnavailable, "Agent Page is not connected yet.")
-		return
-	}
-	if r.Method == http.MethodGet {
-		// Safe fields and engagement are fetched concurrently: the two
-		// Graph calls are independent, so waiting for both takes about
-		// as long as the slower one instead of their sum.
-		var (
-			status, engStatus int
-			data, engData     []byte
-			err, engErr       error
-		)
-		var wg sync.WaitGroup
-		wg.Add(2)
-		go func() {
-			defer wg.Done()
-			status, data, err = graphRequestToken(token, http.MethodGet, "/"+pageID+"/posts?fields="+url.QueryEscape(postSafeFields)+"&limit=25", nil)
-		}()
-		go func() {
-			defer wg.Done()
-			engStatus, engData, engErr = graphRequestToken(token, http.MethodGet, "/"+pageID+"/posts?fields="+url.QueryEscape(postEngagementFields)+"&limit=25", nil)
-		}()
-		wg.Wait()
-		if err != nil {
-			log.Printf("graph posts request failed: %v", err)
-			writeErr(w, http.StatusBadGateway, "Could not load posts — Meta did not respond. Try again later.")
-			return
-		}
-		if status != http.StatusOK {
-			log.Printf("graph posts request status %d %s", status, graphErrorText(data))
-			writeErr(w, http.StatusBadGateway, specificGraphErr("load posts", status, data))
-			return
-		}
-		var g struct {
-			Data []json.RawMessage `json:"data"`
-		}
-		if err := json.Unmarshal(data, &g); err != nil {
-			writeErr(w, http.StatusBadGateway, "Could not load posts — Meta returned an unreadable response.")
-			return
-		}
-		posts := make([]postInfo, 0, len(g.Data))
-		for _, raw := range g.Data {
-			posts = append(posts, parsePost(raw))
-		}
-		// Engagement counts, best effort only: a second call with the
-		// likes/comments/reactions edges. If Meta refuses it (code 10:
-		// Advanced Access for pages_read_engagement, or
-		// pages_read_user_content for comments/reactions), the list
-		// still returns — with counts left at 0 and a note — instead
-		// of failing the whole page.
-		note := ""
-		if engErr != nil {
-			log.Printf("graph posts engagement failed: %v", engErr)
-			note = "Like/comment counts are unavailable right now."
-		} else if engStatus != http.StatusOK {
-			log.Printf("graph posts engagement status %d %s", engStatus, graphErrorText(engData))
-			note = "Like/comment counts are unavailable until App Review grants Advanced Access for pages_read_engagement (likes) and pages_read_user_content (comments/reactions)."
-		} else {
-			var eg struct {
-				Data []json.RawMessage `json:"data"`
-			}
-			if err := json.Unmarshal(engData, &eg); err == nil {
-				byID := map[string]postInfo{}
-				for _, raw := range eg.Data {
-					p := parsePost(raw)
-					byID[p.ID] = p
-				}
-				for i := range posts {
-					if ep, ok := byID[posts[i].ID]; ok {
-						posts[i].Likes, posts[i].Comments, posts[i].Reactions = ep.Likes, ep.Comments, ep.Reactions
-					}
-				}
-			}
-		}
-		resp := map[string]any{"posts": posts}
-		if note != "" {
-			resp["note"] = note
-		}
-		writeJSON(w, http.StatusOK, resp)
-		return
-	}
-	if r.Method == http.MethodPost {
-		var in struct {
-			Message string `json:"message"`
-			Link    string `json:"link"`
-		}
-		if err := json.NewDecoder(io.LimitReader(r.Body, 8192)).Decode(&in); err != nil {
-			writeErr(w, http.StatusBadRequest, "Invalid request.")
-			return
-		}
-		in.Message = strings.TrimSpace(in.Message)
-		in.Link = strings.TrimSpace(in.Link)
-		if in.Message == "" || len(in.Message) > 2000 {
-			writeErr(w, http.StatusBadRequest, "Message must be between 1 and 2000 characters.")
-			return
-		}
-		if !validateLink(in.Link) {
-			writeErr(w, http.StatusBadRequest, "Link must be a public http or https URL.")
-			return
-		}
-		form := url.Values{}
-		form.Set("message", in.Message)
-		if in.Link != "" {
-			form.Set("link", in.Link)
-		}
-		status, data, err := graphRequestToken(token, http.MethodPost, "/"+pageID+"/feed", form)
-		if err != nil {
-			log.Printf("graph publish failed: %v", err)
-			writeErr(w, http.StatusBadGateway, "Could not publish the post. Try again later.")
-			return
-		}
-		if status != http.StatusOK {
-			log.Printf("graph publish status %d %s", status, graphErrorText(data))
-			writeErr(w, http.StatusBadGateway, specificGraphErr("publish the post", status, data))
-			return
-		}
-		var created struct {
-			ID string `json:"id"`
-		}
-		if err := json.Unmarshal(data, &created); err != nil || created.ID == "" {
-			writeErr(w, http.StatusBadGateway, "Could not publish the post. Try again later.")
-			return
-		}
-		// Confirm the post exists by reading it back (safe fields only).
-		status, data, err = graphRequestToken(token, http.MethodGet, "/"+created.ID+"?fields="+url.QueryEscape(postSafeFields), nil)
-		if err != nil || status != http.StatusOK {
-			log.Printf("graph read-back after publish failed status %d err %v", status, err)
-			writeJSON(w, http.StatusOK, map[string]any{"post": postInfo{ID: created.ID, Message: in.Message}})
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"post": parsePost(data)})
-		return
-	}
-	writeErr(w, http.StatusMethodNotAllowed, "Method not allowed.")
-}
-
-func handlePostDetail(w http.ResponseWriter, r *http.Request, pageID, postID string) {
-	if r.Method != http.MethodGet {
-		writeErr(w, http.StatusMethodNotAllowed, "Method not allowed.")
-		return
-	}
-	if !validPostID(postID) {
-		writeErr(w, http.StatusForbidden, "Unknown post.")
-		return
-	}
-	token, err := getPageToken(pageID)
-	if err != nil {
-		writeErr(w, http.StatusServiceUnavailable, "Agent Page is not connected yet.")
-		return
-	}
-	// Post itself: safe fields only (see postSafeFields).
-	status, data, err := graphRequestToken(token, http.MethodGet, "/"+postID+"?fields="+url.QueryEscape(postSafeFields), nil)
-	if err != nil {
-		log.Printf("graph post detail failed: %v", err)
-		writeErr(w, http.StatusBadGateway, "Could not load the post — Meta did not respond. Try again later.")
-		return
-	}
-	if status != http.StatusOK {
-		log.Printf("graph post detail status %d %s", status, graphErrorText(data))
-		writeErr(w, http.StatusBadGateway, specificGraphErr("load the post", status, data))
-		return
-	}
-	post := parsePost(data)
-	// Comments, best effort only, with correct Graph syntax
-	// (comments.limit(20){...} — the old "comments{...}.limit(20)" is
-	// a syntax error, code 2500). Comments need
-	// pages_read_user_content, which this token does not have, so a
-	// code-10 refusal here must not fail the whole detail view.
-	commentNote := ""
-	cStatus, cData, cErr := graphRequestToken(token, http.MethodGet, "/"+postID+"?fields="+url.QueryEscape("comments.limit(20){from{name},message,created_time}"), nil)
-	if cErr != nil {
-		log.Printf("graph post comments failed: %v", cErr)
-		commentNote = "Comments are unavailable right now."
-	} else if cStatus != http.StatusOK {
-		log.Printf("graph post comments status %d %s", cStatus, graphErrorText(cData))
-		commentNote = "Comments need the 'pages_read_user_content' permission, which this token does not have."
-	} else {
-		data = cData
-	}
-	_ = cStatus
-	var g struct {
-		Comments struct {
-			Data []struct {
-				From struct {
-					Name string `json:"name"`
-				} `json:"from"`
-				Message string `json:"message"`
-				Created string `json:"created_time"`
-			} `json:"data"`
-		} `json:"comments"`
-	}
-	_ = json.Unmarshal(data, &g)
-	type comment struct {
-		Name    string `json:"name"`
-		Message string `json:"message"`
-		Created string `json:"created_time"`
-	}
-	comments := make([]comment, 0, len(g.Comments.Data))
-	for _, c := range g.Comments.Data {
-		comments = append(comments, comment{Name: c.From.Name, Message: c.Message, Created: c.Created})
-	}
-	resp := map[string]any{"post": post, "comments": comments}
-	if commentNote != "" {
-		resp["note"] = commentNote
-	}
-	writeJSON(w, http.StatusOK, resp)
 }
 
 // ---- Messenger ----
@@ -1846,93 +1342,84 @@ func handleSendMessage(w http.ResponseWriter, r *http.Request, pageID, convID st
 	writeJSON(w, http.StatusOK, map[string]any{"message": msg})
 }
 
-// ---- Meta webhook (registered, NOT activated in Meta yet) ----
+// ---- webhook subscription (pages_manage_metadata) ----
 
-func handleWebhookMeta(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodGet {
-		q := r.URL.Query()
-		challenge := q.Get("hub.challenge")
-		if q.Get("hub.mode") == "subscribe" && cfg.WebhookVerifyToken != "" &&
-			tokenEqual(q.Get("hub.verify_token"), cfg.WebhookVerifyToken) && challenge != "" {
-			w.Header().Set("Content-Type", "text/plain")
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(challenge))
-			return
+var webhookFields = []string{"messages", "messaging_postbacks", "feed"}
+
+// subscribedFields returns the webhook fields this app is subscribed to on
+// the Page, or nil when the app is not subscribed.
+func subscribedFields(token, pageID string) ([]string, error) {
+	status, data, err := graphRequestToken(token, http.MethodGet, "/"+pageID+"/subscribed_apps", nil)
+	if err != nil {
+		return nil, err
+	}
+	if status < 200 || status >= 300 {
+		return nil, fmt.Errorf("subscribed_apps check failed: %s", graphErrorText(data))
+	}
+	var resp struct {
+		Data []struct {
+			ID               string   `json:"id"`
+			SubscribedFields []string `json:"subscribed_fields"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(data, &resp); err != nil {
+		return nil, err
+	}
+	for _, app := range resp.Data {
+		if cfg.AppID == "" || app.ID == cfg.AppID {
+			return app.SubscribedFields, nil
 		}
-		writeErr(w, http.StatusForbidden, "Forbidden.")
+	}
+	return nil, nil
+}
+
+func handleWebhookStatus(w http.ResponseWriter, r *http.Request, pageID string) {
+	if r.Method != http.MethodGet {
+		writeErr(w, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
+	token, err := getPageToken(pageID)
+	if err != nil {
+		writeErr(w, http.StatusServiceUnavailable, "Page is not connected yet.")
+		return
+	}
+	fields, err := subscribedFields(token, pageID)
+	if err != nil {
+		log.Printf("webhook status failed: %v", err)
+		writeErr(w, http.StatusBadGateway, "Could not check webhook subscription. Try again later.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"subscribed": len(fields) > 0,
+		"fields":     fields,
+	})
+}
+
+func handleWebhookSubscribe(w http.ResponseWriter, r *http.Request, pageID string) {
 	if r.Method != http.MethodPost {
 		writeErr(w, http.StatusMethodNotAllowed, "Method not allowed.")
 		return
 	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	token, err := getPageToken(pageID)
 	if err != nil {
-		log.Printf("webhook body read failed: %v", err)
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+		writeErr(w, http.StatusServiceUnavailable, "Page is not connected yet.")
 		return
 	}
-	if cfg.AppSecret != "" {
-		mac := hmac.New(sha256.New, []byte(cfg.AppSecret))
-		mac.Write(body)
-		expected := "sha256=" + hex.EncodeToString(mac.Sum(nil))
-		if !tokenEqual(r.Header.Get("X-Hub-Signature-256"), expected) {
-			log.Print("webhook signature mismatch")
-			writeErr(w, http.StatusUnauthorized, "Invalid signature.")
-			return
-		}
-	} else {
-		log.Print("webhook signature not verified: FB_APP_SECRET is not set")
-	}
-	var payload struct {
-		Entry []struct {
-			Messaging []struct {
-				Sender struct {
-					ID string `json:"id"`
-				} `json:"sender"`
-				Recipient struct {
-					ID string `json:"id"`
-				} `json:"recipient"`
-				Timestamp int64 `json:"timestamp"`
-				Message   *struct {
-					Mid  string `json:"mid"`
-					Text string `json:"text"`
-				} `json:"message"`
-			} `json:"messaging"`
-		} `json:"entry"`
-	}
-	if err := json.Unmarshal(body, &payload); err != nil {
-		log.Printf("webhook payload parse failed: %v", err)
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	form := url.Values{"subscribed_fields": {strings.Join(webhookFields, ",")}}
+	status, data, err := graphRequestToken(token, http.MethodPost, "/"+pageID+"/subscribed_apps", form)
+	if err != nil || status < 200 || status >= 300 {
+		log.Printf("webhook subscribe failed: status %d err %v graph %s", status, err, graphErrorText(data))
+		writeErr(w, http.StatusBadGateway, "Could not subscribe to Page webhooks. Try again later.")
 		return
 	}
-	for _, entry := range payload.Entry {
-		for _, m := range entry.Messaging {
-			if m.Message == nil || m.Sender.ID == "" || m.Recipient.ID == "" || m.Message.Mid == "" {
-				continue
-			}
-			created := utcNow()
-			if m.Timestamp > 0 {
-				created = time.UnixMilli(m.Timestamp).UTC().Format(time.RFC3339)
-			}
-			pageID := m.Recipient.ID
-			convID := "psid:" + m.Sender.ID
-			inserted, err := insertMessage(pageID, convID, messageInfo{
-				MessageID: m.Message.Mid, SenderPSID: m.Sender.ID, SenderName: "",
-				Direction: "in", Text: m.Message.Text, Created: created,
-			})
-			if err != nil {
-				log.Printf("webhook store message failed: %v", err)
-				continue
-			}
-			if inserted {
-				if err := bumpConversation(pageID, convID, m.Sender.ID, created); err != nil {
-					log.Printf("webhook store conversation failed: %v", err)
-				}
-			}
-		}
+	fields, err := subscribedFields(token, pageID)
+	if err != nil {
+		fields = webhookFields
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"subscribed": true,
+		"fields":     fields,
+	})
 }
 
 // ---- routing ----
@@ -1948,27 +1435,11 @@ func handleAPI(w http.ResponseWriter, r *http.Request) {
 	case path == "me":
 		requireAuth(handleMe)(w, r)
 	case path == "pages":
-		requireAuth(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method == http.MethodPost {
-				handleAddPage(w, r)
-				return
-			}
-			handlePagesList(w, r)
-		})(w, r)
-	case path == "pages/validate":
-		requireAuth(handleValidatePage)(w, r)
-	case path == "settings/prompts":
-		requireAuth(handlePrompts)(w, r)
-	case len(parts) == 2 && parts[0] == "pages" && validID(parts[1]):
-		requireAuth(func(w http.ResponseWriter, r *http.Request) { handleDeletePage(w, r, parts[1]) })(w, r)
-	case len(parts) == 3 && parts[0] == "pages" && validID(parts[1]) && parts[2] == "posts":
-		requireAuth(func(w http.ResponseWriter, r *http.Request) { handlePosts(w, r, parts[1]) })(w, r)
-	case len(parts) == 4 && parts[0] == "pages" && validID(parts[1]) && parts[2] == "posts" && validPostID(parts[3]):
-		requireAuth(func(w http.ResponseWriter, r *http.Request) { handlePostDetail(w, r, parts[1], parts[3]) })(w, r)
-	case len(parts) == 3 && parts[0] == "pages" && validID(parts[1]) && parts[2] == "permissions":
-		requireAuth(func(w http.ResponseWriter, r *http.Request) { handlePagePermissions(w, r, parts[1]) })(w, r)
-	case len(parts) == 4 && parts[0] == "pages" && validID(parts[1]) && parts[2] == "permissions" && parts[3] == "recheck":
-		requireAuth(func(w http.ResponseWriter, r *http.Request) { handlePagePermissionsRecheck(w, r, parts[1]) })(w, r)
+		requireAuth(handlePagesList)(w, r)
+	case len(parts) == 3 && parts[0] == "pages" && validID(parts[1]) && parts[2] == "webhook":
+		requireAuth(func(w http.ResponseWriter, r *http.Request) { handleWebhookStatus(w, r, parts[1]) })(w, r)
+	case len(parts) == 4 && parts[0] == "pages" && validID(parts[1]) && parts[2] == "webhook" && parts[3] == "subscribe":
+		requireAuth(func(w http.ResponseWriter, r *http.Request) { handleWebhookSubscribe(w, r, parts[1]) })(w, r)
 	case len(parts) == 3 && parts[0] == "pages" && validID(parts[1]) && parts[2] == "conversations":
 		requireAuth(func(w http.ResponseWriter, r *http.Request) { handleConversations(w, r, parts[1]) })(w, r)
 	case len(parts) == 5 && parts[0] == "pages" && validID(parts[1]) && parts[2] == "conversations" && validConvID(parts[3]) && parts[4] == "messages":
@@ -1986,16 +1457,15 @@ func handleAPI(w http.ResponseWriter, r *http.Request) {
 
 func loadConfig() {
 	cfg = config{
-		Port:               getenv("PORT", "8110"),
-		AccessKeyHash:      os.Getenv("ACCESS_KEY_HASH"),
-		PageToken:          os.Getenv("FB_PAGE_ACCESS_TOKEN"),
-		PageID:             getenv("FB_PAGE_ID", "114696028361186"),
-		PageName:           getenv("FB_PAGE_NAME", "E-commerce Myanmar"),
-		AppID:              getenv("FB_APP_ID", "1181819004186961"),
-		AppSecret:          os.Getenv("FB_APP_SECRET"),
-		WebhookVerifyToken: os.Getenv("FB_WEBHOOK_VERIFY_TOKEN"),
-		DBPath:             getenv("DB_PATH", "/opt/facebook-dashboard/facebook.db"),
-		StaticDir:          getenv("STATIC_DIR", "frontend/dist"),
+		Port:          getenv("PORT", "8110"),
+		AccessKeyHash: os.Getenv("ACCESS_KEY_HASH"),
+		PageToken:     os.Getenv("FB_PAGE_ACCESS_TOKEN"),
+		PageID:        getenv("FB_PAGE_ID", "114696028361186"),
+		PageName:      getenv("FB_PAGE_NAME", "E-commerce Myanmar"),
+		AppID:         getenv("FB_APP_ID", "1181819004186961"),
+		AppSecret:     os.Getenv("FB_APP_SECRET"),
+		DBPath:        getenv("DB_PATH", "/opt/facebook-dashboard/facebook.db"),
+		StaticDir:     getenv("STATIC_DIR", "frontend/dist"),
 	}
 	if !validID(cfg.PageID) {
 		log.Fatal("invalid FB_PAGE_ID")
@@ -2040,11 +1510,10 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", handleHealth)
 	mux.HandleFunc("/api/", handleAPI)
-	mux.HandleFunc("/webhook/meta", handleWebhookMeta)
 	// Static frontend with SPA fallback.
 	fs := http.FileServer(http.Dir(cfg.StaticDir))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/webhook/") || r.URL.Path == "/health" {
+		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/health" {
 			writeErr(w, http.StatusNotFound, "Not found.")
 			return
 		}

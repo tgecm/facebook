@@ -28,23 +28,8 @@ export const api = {
   logout: () => req('/api/logout', { method: 'POST', body: '{}' }),
   me: () => req('/api/me'),
   pages: () => req('/api/pages'),
-  posts: (pageId) => req(`/api/pages/${pageId}/posts`),
-  postDetail: (pageId, postId) => req(`/api/pages/${pageId}/posts/${postId}`),
-  publish: (pageId, message, link) => req(`/api/pages/${pageId}/posts`, {
-    method: 'POST',
-    body: JSON.stringify({ message, link: link || '' })
-  }),
-  validateToken: (token) => req('/api/pages/validate', {
-    method: 'POST',
-    body: JSON.stringify({ token })
-  }),
-  addPage: (token) => req('/api/pages', {
-    method: 'POST',
-    body: JSON.stringify({ token })
-  }),
-  removePage: (pageId) => req(`/api/pages/${pageId}`, { method: 'DELETE' }),
-  pagePermissions: (pageId) => req(`/api/pages/${pageId}/permissions`),
-  recheckPermissions: (pageId) => req(`/api/pages/${pageId}/permissions/recheck`, {
+  webhookStatus: (pageId) => req(`/api/pages/${pageId}/webhook`),
+  subscribeWebhook: (pageId) => req(`/api/pages/${pageId}/webhook/subscribe`, {
     method: 'POST',
     body: '{}'
   }),
@@ -53,11 +38,6 @@ export const api = {
   sendMessage: (pageId, convId, message) => req(`/api/pages/${pageId}/conversations/${encodeURIComponent(convId)}/messages`, {
     method: 'POST',
     body: JSON.stringify({ message })
-  }),
-  getPrompts: () => req('/api/settings/prompts'),
-  savePrompts: (facebook_prompt, messenger_prompt) => req('/api/settings/prompts', {
-    method: 'PUT',
-    body: JSON.stringify({ facebook_prompt, messenger_prompt })
   })
 }
 

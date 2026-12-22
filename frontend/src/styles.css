@@ -12,10 +12,10 @@
   --border-hairline: #e2e8f0;
   --border-strong: #cbd5e1;
 
-  --brand: #1877f2;
-  --brand-hover: #1466d2;
-  --brand-soft: #eff6ff;
-  --brand-border: #bfdbfe;
+  --brand: #0f766e;
+  --brand-hover: #115e59;
+  --brand-soft: #f0fdfa;
+  --brand-border: #99f6e4;
 
   --accent-dark: #0f172a;
   --accent-dark-hover: #1e293b;
@@ -2059,4 +2059,86 @@ textarea::placeholder {
     border-bottom: 1px solid var(--border-hairline);
     max-height: 240px;
   }
+}
+
+/* ---- simple chat console ---- */
+.simple-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.simple-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-hairline);
+}
+.simple-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.simple-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px;
+}
+.page-select-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+.page-select-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  padding: 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.page-select-item:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+.page-select-item .strong-text,
+.page-select-item .muted-xs {
+  display: block;
+}
+.webhook-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+.webhook-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+  flex: none;
+}
+.webhook-dot.on {
+  background: var(--ok);
+}
+.webhook-check {
+  color: var(--ok);
+  flex: none;
 }
